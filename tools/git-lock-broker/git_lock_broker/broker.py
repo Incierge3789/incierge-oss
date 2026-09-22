@@ -1,0 +1,242 @@
+# git_lock_broker/broker.py
+from __future__ import annotations
+
+import errno
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+import time
+from typing import Optional, Tuple, List, Dict, Any
+
+
+class LockTimeoutError(RuntimeError):
+    """Raised when a lock cannot be acquired within the timeout period."""
+    pass
+
+
+class GitLockBroker:
+    """Multi-agent Git Concurrency Lock Broker.
+
+    Safely resolves Git index.lock contention and dead-process stale locks
+    without requiring manual human intervention. Zero external dependencies.
+    """
+
+    def __init__(
+        self,
+        repo_path: Optional[str | Path] = None,
+        lock_timeout: float = 10.0,
+        stale_threshold: float = 30.0,
+        poll_interval: float = 0.05,
+        verbose: bool = False,
+    ):
+        self.repo = Path(repo_path or os.getcwd()).resolve()
+        self.lock_timeout = float(os.environ.get("GIT_LOCK_TIMEOUT", lock_timeout))
+        self.stale_threshold = float(os.environ.get("GIT_LOCK_STALE_THRESHOLD", stale_threshold))
+        self.poll_interval = float(os.environ.get("GIT_LOCK_POLL_INTERVAL", poll_interval))
+        self.verbose = verbose or (os.environ.get("GIT_LOCK_VERBOSE", "0").lower() in ("1", "true", "yes"))
+
+        self.gitdir = self._resolve_gitdir()
+        self.index_file = self.gitdir / "index"
+        self.lock_file = self.gitdir / "index.lock"
+        self._owned = False
+
+    def _resolve_gitdir(self) -> Path:
+        try:
+            p = subprocess.run(
+                ["git", "-C", str(self.repo), "rev-parse", "--absolute-git-dir"],
+                capture_output=True,
+                check=True,
+                text=True,
+            )
+            return Path(p.stdout.strip())
+        except (subprocess.CalledProcessError, FileNotFoundError):
+            dot_git = self.repo / ".git"
+            if dot_git.is_dir():
+                return dot_git
+            if dot_git.is_file():
+                content = dot_git.read_text().strip()
+                if content.startswith("gitdir:"):
+                    return Path(content.split(":", 1)[1].strip()).resolve()
+            return dot_git
+
+    def log(self, msg: str) -> None:
+        if self.verbose:
+            print(f"[git-lock-broker] {msg}", file=sys.stderr)
+
+    @staticmethod
+    def is_pid_alive(pid: int) -> bool:
+        """Verify whether a PID is currently alive."""
+        if pid <= 0:
+            return False
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError as err:
+            if err.errno == errno.ESRCH:
+                return False
+            if err.errno == errno.EPERM:
+                return True
+            return False
+
+    def read_lock_metadata(self, lock_path: Optional[Path] = None) -> Tuple[Optional[int], float]:
+        """Inspect lockfile to retrieve (holder_pid, age_in_seconds)."""
+        target = lock_path or self.lock_file
+        if not target.exists():
+            return None, 0.0
+
+        try:
+            st = target.stat()
+            age = time.time() - st.st_mtime
+        except OSError:
+            return None, 0.0
+
+        pid = None
+        try:
+            content = target.read_text(errors="ignore").strip()
+            m = re.search(r"pid[:=]?\s*(\d+)", content, re.IGNORECASE)
+            if m:
+                pid = int(m.group(1))
+            elif content.isdigit():
+                pid = int(content)
+        except Exception:
+            pass
+
+        return pid, age
+
+    def reclaim_stale_lock_if_needed(self, lock_path: Optional[Path] = None) -> bool:
+        """Check lockfile and reclaim it if holder process is dead or aged past threshold.
+
+        Returns True if a stale lock was reclaimed/removed, False otherwise.
+        """
+        target = lock_path or self.lock_file
+        if not target.exists():
+            return False
+
+        pid, age = self.read_lock_metadata(target)
+
+        should_reclaim = False
+        reason = ""
+
+        if pid is not None:
+            if not self.is_pid_alive(pid):
+                should_reclaim = True
+                reason = f"holder PID {pid} is terminated (dead process)"
+            elif age > self.stale_threshold:
+                should_reclaim = True
+                reason = f"holder PID {pid} exceeded stale threshold ({age:.1f}s > {self.stale_threshold}s)"
+        else:
+            if age > self.stale_threshold:
+                should_reclaim = True
+                reason = f"orphaned lockfile with unknown PID aged {age:.1f}s (> {self.stale_threshold}s)"
+
+        if should_reclaim:
+            try:
+                target.unlink()
+                self.log(f"RECLAIMED stale lockfile {target.name} ({reason})")
+                return True
+            except OSError as err:
+                self.log(f"Failed to unlink {target.name}: {err}")
+                return False
+
+        return False
+
+    def acquire(self, timeout: Optional[float] = None) -> bool:
+        """Acquire the index lock with automatic stale lock reclamation and retry backoff."""
+        if self._owned:
+            return True
+
+        timeout = self.lock_timeout if timeout is None else timeout
+        deadline = time.monotonic() + timeout
+        attempts = 0
+
+        while True:
+            attempts += 1
+            self.reclaim_stale_lock_if_needed()
+
+            try:
+                fd = os.open(str(self.lock_file), os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o600)
+                payload = "pid=" + str(os.getpid()) + "\\ntime=" + str(time.time()) + "\\nbroker=git-lock-broker\\n"
+                os.write(fd, payload.encode("utf-8"))
+                os.close(fd)
+                self._owned = True
+                self.log(f"Acquired {self.lock_file.name} (PID: {os.getpid()}) in {attempts} attempt(s)")
+                return True
+            except FileExistsError:
+                pass
+            except OSError as err:
+                self.log(f"Unexpected error acquiring lock: {err}")
+
+            reclaimed = self.reclaim_stale_lock_if_needed()
+            if reclaimed:
+                continue
+
+            remaining = deadline - time.monotonic()
+            if remaining <= 0:
+                pid, age = self.read_lock_metadata()
+                holder_desc = f"PID {pid}" if pid else "unknown process"
+                raise LockTimeoutError(
+                    f"Failed to acquire index.lock after {timeout:.1f}s (held by {holder_desc}, age {age:.1f}s: {self.lock_file})"
+                )
+
+            time.sleep(min(self.poll_interval, remaining))
+
+    def release(self) -> None:
+        """Release the lockfile if owned by this broker."""
+        if not self._owned:
+            return
+
+        try:
+            if self.lock_file.exists():
+                self.lock_file.unlink()
+                self.log(f"Released {self.lock_file.name}")
+        except OSError as err:
+            self.log(f"Error releasing lockfile: {err}")
+        finally:
+            self._owned = False
+
+    def __enter__(self) -> GitLockBroker:
+        self.acquire()
+        return self
+
+    def __exit__(self, exc_type, exc_val, exc_tb) -> None:
+        self.release()
+
+    def run_command(self, cmd: List[str], timeout: Optional[float] = None) -> subprocess.CompletedProcess:
+        """Run any Git command with automatic lock contention mediation and retry loop.
+
+        If the command fails due to index.lock contention, this broker reclaims dead locks
+        and retries until the command succeeds or timeout expires.
+        """
+        timeout = self.lock_timeout if timeout is None else timeout
+        deadline = time.monotonic() + timeout
+        attempt = 0
+
+        while True:
+            attempt += 1
+            self.reclaim_stale_lock_if_needed()
+
+            res = subprocess.run(cmd, cwd=str(self.repo), capture_output=True, text=True)
+            if res.returncode == 0:
+                return res
+
+            err_out = (res.stderr + " " + res.stdout).lower()
+            is_lock_error = ("index.lock" in err_out or ".git/index.lock" in err_out) and (
+                "file exists" in err_out or "cannot lock" in err_out or "unable to create" in err_out
+            )
+
+            if not is_lock_error:
+                return res
+
+            self.log(f"Command failed with index.lock contention (attempt {attempt}): {' '.join(cmd)}")
+
+            reclaimed = self.reclaim_stale_lock_if_needed()
+            if reclaimed:
+                continue
+
+            if time.monotonic() >= deadline:
+                self.log(f"Timed out waiting for index.lock ({timeout}s). Last error: " + res.stderr)
+                return res
+
+            time.sleep(self.poll_interval)

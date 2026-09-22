@@ -8,6 +8,27 @@ convention someone is supposed to remember.
 **What this is not:** a framework, an agent, or a product — there is nothing
 here to build an application on.
 
+
+## 🚀 Featured Tool: Git Concurrency Lock Broker (`tools/git-lock-broker`)
+
+Looking for a practical, standalone utility?
+
+When multiple autonomous agents (Cursor, Claude Code, Aider, background CI) run concurrently in the same repository, they frequently fail with:
+```text
+fatal: Unable to create '/path/to/.git/index.lock': File exists.
+```
+Or when an agent terminates abruptly, leaving an orphaned `.git/index.lock` behind, all subsequent operations are blocked.
+
+**[`tools/git-lock-broker`](tools/git-lock-broker/)** is a zero-dependency Python tool that:
+1. **Verifies PID liveness** (`os.kill(pid, 0)`) to automatically and safely reclaim dead/abandoned `index.lock` files.
+2. **Mediates concurrent Git writes** with atomic lock creation and exponential backoff.
+3. Provides a transparent wrapper (`git-lock-broker run git commit -m "..."`) for drop-in agent resilience.
+4. Backed by public formal evidence on [incierge.jp](https://incierge.jp/claims/autonomous-git-concurrency-lock-broker/).
+
+See the [tools/git-lock-broker README](tools/git-lock-broker/) for instant 1-line installation and usage.
+
+---
+
 ## Why these four and not others
 
 Each gate here exists because its absence was measured, not because it rounded

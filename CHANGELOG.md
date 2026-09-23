@@ -14,7 +14,8 @@ running AI coding agents under explicit, machine-checked boundaries.
 ### Added
 - `incierge.sandbox` — a portable command sandbox. It unwraps command wrappers and blocks
   common destructive operations (hard resets, force pushes including `+refspec` and
-  `--mirror`, recursive deletes of root, home or `.git`, table drops, `git clean -f`) before
+  `--mirror`, recursive deletes of root, home or `.git` in their plain spellings, table drops,
+  `git clean -f`) before
   an agent runs them, including inside command substitution, `sh -c` / `eval` scripts and
   here-documents fed to a shell. Usable as a tool hook, from the CLI, or through the bundled
   standard-library MCP server.
@@ -35,7 +36,9 @@ running AI coding agents under explicit, machine-checked boundaries.
 
 ### Security
 - The Gemini adapter sends the API key in the `x-goog-api-key` header, never in the URL.
-- The git lock broker never reclaims a lock whose holder process is still alive.
+- The git lock broker never reclaims a lock taken by a live broker client. A lock that git
+  created itself carries no broker metadata and can still be reclaimed after the age limit
+  (see Known limitations).
 - The command sandbox fails closed when text that executes appears together with a
   destructive operation and exact parsing is not possible.
 
@@ -48,5 +51,11 @@ running AI coding agents under explicit, machine-checked boundaries.
 - Live calls to external model providers are exercised by unit tests and dry-run formatting
   only; end-to-end runs against live provider endpoints are not part of the test suite.
 - Multi-process concurrency of the MCP server has not been benchmarked.
+- Open findings from the pre-release security audit, to be fixed before this version is
+  published: command forms the sandbox does not catch yet (brace groups, function bodies,
+  `!`, backslash line continuations, SQL piped or here-doc'd into a database client, path
+  spellings such as `.git/`, `.git/*`, `${HOME}/`); the broker reclaiming a lock git created
+  itself; `incierge sandbox run -- "<cmd>"` evaluating `run` as part of the command. See
+  [`docs/security/assessment-v0.1.0.md`](docs/security/assessment-v0.1.0.md).
 
 [0.1.0]: https://github.com/Incierge3789/incierge-oss/releases/tag/v0.1.0

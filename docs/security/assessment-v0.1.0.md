@@ -48,6 +48,25 @@ was found when GitHub rejected the workflow after the push.
 | Known vulnerabilities in runtime dependencies (`pip-audit` 2.10.1) | 0 |
 | Forensic content scan | clean (also re-run by the release workflow before building) |
 
+## Second pass: comprehensive audit (open)
+
+A second, comprehensive audit ran every finding against the code and reproduced these,
+which block publishing this version until they are fixed:
+
+| Area | Finding |
+|---|---|
+| CLI | `incierge sandbox run -- "<cmd>"` (the form in the README) evaluates `run <cmd>`, so any command is allowed |
+| Docs | an earlier draft said the adapters intercept every tool call; they do not (the tool executor does) — corrected |
+| Lock broker | a lock git created itself has no broker metadata and can be reclaimed after the age limit while git is still writing |
+| Sandbox | brace groups, function bodies and `!` are not unwrapped |
+| Sandbox | backslash line continuations can split a flag across lines |
+| Sandbox | SQL piped or here-doc'd into a database client is not checked |
+| Sandbox | path spellings such as `.git/`, `.git/*`, `${HOME}/` are not matched |
+
+Lower-severity findings from the same audit (additional launchers and option spellings,
+MCP tool names, redirect handling in the adapters, workflow action pinning and the release
+trigger, and others) are tracked alongside these.
+
 ## Open
 
 - The fail-closed backstop added in `0598d31` has not itself had an independent adversarial

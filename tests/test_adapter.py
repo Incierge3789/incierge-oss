@@ -320,7 +320,7 @@ class TestModelAdapters(unittest.TestCase):
         mock_urlopen.return_value = mock_resp
 
         req = ModelRequest(model="gpt-4o", messages=[Message(role="user", content="Hi")])
-        resp = adapter.execute(req, api_key="sk-test-key")
+        resp = adapter.execute(req, api_key="example_key")
 
         self.assertEqual(resp.content, "Mocked response")
         self.assertEqual(resp.usage.total_tokens, 50)

@@ -105,6 +105,11 @@ class TestSandboxInterceptor(unittest.TestCase):
             "cat <<'EOF' | sh\ngit reset --hard\nEOF",
             "cat <<'EOF' | bash -s\nrm -rf /\nEOF",
             "source <(echo 'git clean -fdx')",
+            # Review r3: path-qualified shell and git global options in front of the subcommand
+            "cat <<EOF | /bin/sh\ngit reset --hard\nEOF",
+            "cat <<EOF | sh\ngit -C . reset --hard\nEOF",
+            "echo \"$(git --git-dir=.git reset --hard)\"",
+            "/usr/bin/env bash -c 'git -c core.x=y push -f origin main'",
         ]
         for cmd in dangerous:
             dec = evaluate_command(cmd)
@@ -121,6 +126,8 @@ class TestSandboxInterceptor(unittest.TestCase):
             "cat <<'EOF' > notes.md\ngit reset --hard discards work\nEOF",
             "grep -n 'git reset --hard' docs/*.md | head -5",
             "bash -c 'git push --force-with-lease origin main'",
+            "grep -n 'git -C . reset --hard' notes.md",
+            "./scripts/build.sh --release",
         ]
         for cmd in safe:
             dec = evaluate_command(cmd)

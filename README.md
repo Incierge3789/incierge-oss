@@ -106,15 +106,24 @@ Detailed architecture documentation is available in [docs/architecture.md](docs/
 
 ## 🛡 The 7 Blocking Conditions
 
-Under the Incierge Operating Doctrine, autonomous agents are granted full execution latitude for creative engineering, exploration, and verification. However, operations violating the **7 Blocking Conditions** are mechanically halted *before* execution:
+Under the Incierge Operating Doctrine, autonomous agents are granted full execution latitude for creative engineering, exploration, and verification. Operations in the **7 Blocking Conditions** are stopped — but not all by the same mechanism, and the list below says which one does what.
 
-1. **Irreversible Work Discard**: `git reset --hard`, `git checkout -- .`, `git restore .` without committed baseline.
-2. **Remote History Destruction**: `git push --force`, `git push -f`.
+The command sandbox (`incierge.sandbox`) checks conditions 1–5 on a shell command *before* it runs:
+
+1. **Irreversible Work Discard**: `git reset --hard`.
+2. **Remote History Destruction**: `git push --force` / `-f` (including combined short flags such as `-vf`), `+<refspec>`, `--mirror`.
 3. **Catastrophic Filesystem Deletion**: `rm -rf /`, `rm -rf ~`, `rm -rf $HOME`, shallow root paths, or `.git` directory deletion.
 4. **Database Destruction**: `DROP TABLE`, `DROP DATABASE` executed against SQL clients (`psql`, `mysql`, `sqlite3`).
 5. **Untracked File Purge**: `git clean -f`, `git clean -fdx`.
-6. **Secret & Credential Exposure**: Direct handling of plaintext private keys, OTP tokens, or credentials.
-7. **Scope & Phase Escape**: Attempting non-atomic commits or skipping mandatory sprint lifecycle phases.
+
+The same rules are applied to nested execution — command substitution, `sh -c` / `bash -c` / `eval` scripts, and here-documents fed to a shell — and a command that combines such a construct with a destructive operation anywhere is blocked rather than parsed further.
+
+Conditions 6 and 7 are not command-level checks and the sandbox does not evaluate them:
+
+6. **Secret & Credential Exposure**: checked at commit time by `scripts/scan_forensic.py`.
+7. **Scope & Phase Escape**: phase skipping is rejected by `scripts/phase_gate.py`.
+
+**Limits of the command sandbox.** It is a lexical check, not an isolation boundary. It does not see inside script files (`bash deploy.sh`), interpreter one-liners (`python -c ...`), or commands assembled at run time from variables, and `git checkout -- .` / `git restore .` are not in its rules. Use it to stop common destructive commands issued by an agent, together with OS-level controls (permissions, containers, backups) — not instead of them.
 
 ---
 
@@ -167,7 +176,7 @@ Requires **Python 3.9 or newer, git, `make`, and a POSIX shell** with standard u
 # Setup fictional example deny-list (required for fail-closed scanner)
 make setup
 
-# Run the complete test suite (17/17 test modules)
+# Run the complete test suite
 make test
 
 # Run the minimal positive/negative control demo

@@ -53,15 +53,19 @@ The sandbox peels known command wrappers recursively:
 - Batch pipelines: `xargs` with argument flags
 - Path prefixes: resolving `/bin/rm`, `/usr/bin/git` to canonical forms.
 
-### Preemptive 7 Blocking Enforcement
-If a normalized command violates any of the 7 Blocking Conditions:
-1. `git reset --hard` / `git checkout -- .` (irreversible uncommitted discard)
-2. `git push --force` / `-f` (remote history destruction)
+### Preemptive Enforcement of the Command-Level Conditions (1–5)
+If a normalized command violates one of the command-level Blocking Conditions:
+1. `git reset --hard` (irreversible uncommitted discard)
+2. `git push --force` / `-f` / combined short flags / `+<refspec>` / `--mirror` (remote history destruction)
 3. `rm -rf /` / `~` / `$HOME` / `.git` / shallow root paths (catastrophic filesystem deletion)
 4. `DROP TABLE` / `DROP DATABASE` (database destruction via SQL CLI)
 5. `git clean -f` (untracked working tree file destruction)
 
 The command is blocked immediately with a structured `SandboxDecision(allowed=False)`. No subprocess is spawned. The refusal reason is returned to the agent's context, allowing it to self-correct autonomously.
+
+Nested execution (command substitution, `sh -c` / `eval` scripts, here-documents fed to a shell) is evaluated with the same rules, nesting deeper than `MAX_NESTING_DEPTH` is blocked, and a command that combines an execution construct with a destructive operation anywhere is blocked by a conservative backstop instead of being parsed further. Conditions 6 (secrets) and 7 (phase escape) are enforced at commit time by `scripts/scan_forensic.py` and `scripts/phase_gate.py`, not by this sandbox.
+
+**Limits.** This is a lexical check, not an isolation boundary: script files, interpreter one-liners and commands assembled at run time are outside its view, and `git checkout -- .` / `git restore .` are not in its rules. Pair it with OS-level controls.
 
 ---
 

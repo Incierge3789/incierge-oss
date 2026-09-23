@@ -30,16 +30,18 @@ from pathlib import Path
 from typing import List, Optional, Set, Tuple
 
 # Fallback regex patterns when shlex cannot tokenize (e.g. unclosed quotes)
+# `git` followed by any global options (`-C <path>`, `-c k=v`, `--git-dir=...`, `-p`) before the subcommand.
+_GIT = r"git(?:\s+(?:-[Cc]\s+\S+|--[\w-]+(?:=\S+)?|-\w))*\s+"
 BLOCKING_PATTERNS = [
-    r"git\s+reset\s+--hard",
-    r"git\s+push\s+.*--force(?!-with-lease)",
-    r"git\s+push\s+.*-f\b",
-    r"git\s+push\s+(?:.*\s)?-[a-z]*f[a-z]*(?:\s|$)",
-    r"git\s+push\s+.*\s\+\S",
-    r"git\s+push\s+.*--mirror",
+    _GIT + r"reset\s+--hard",
+    _GIT + r"push\s+.*--force(?!-with-lease)",
+    _GIT + r"push\s+.*-f\b",
+    _GIT + r"push\s+(?:.*\s)?-[a-z]*f[a-z]*(?:\s|$)",
+    _GIT + r"push\s+.*\s\+\S",
+    _GIT + r"push\s+.*--mirror",
     r"rm\s+-(?:rf|fr)\s+[/~]",
     r"drop\s+(?:table|database)\b",
-    r"git\s+clean\s+-[a-zA-Z]*f",
+    _GIT + r"clean\s+-[a-zA-Z]*f",
 ]
 
 WRAPPERS = {
@@ -75,8 +77,8 @@ _SHELL_VALUE_OPTS = {"-o", "+o", "-O", "+O"}
 MAX_NESTING_DEPTH = 4
 # Constructs that execute text: command substitution, a shell or `eval` / `source` invoked anywhere
 # (`sh -c`, `| bash`, `bash <<EOF`). Searched outside single quotes, where they are inert.
-_EXEC_CONSTRUCT_RE = re.compile(
-    r"\$\(|`|(?<![\w./-])(?:ba|z|da|k|fi)?sh(?![\w.-])|(?<![\w-])(?:eval|source)(?![\w-])")
+_EXEC_CONSTRUCT_RE = re.compile(  # path-qualified shells (`/bin/sh`, `/usr/bin/env bash`) count too
+    r"\$\(|`|(?<![\w.-])(?:ba|z|da|k|fi)?sh(?![\w.-])|(?<![\w-])(?:eval|source)(?![\w-])")
 _SINGLE_QUOTED_RE = re.compile(r"'[^']*'")
 
 

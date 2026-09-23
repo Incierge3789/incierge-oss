@@ -10,7 +10,7 @@
 
 Machine-enforced discipline for autonomous software development workflows running without human supervision (`ask_giri=false`):
 - **7 Blocking Conditions**: Preemptively intercepts irreversible work destruction (`git reset --hard`, `rm -rf /`, `git push --force`, `DROP TABLE`).
-- **Semantic Sandbox Engine**: AST-based static code verification and shell command risk interceptor.
+- **Semantic Sandbox Engine**: a lexical shell-command risk interceptor (not an isolation boundary; see the limits below).
 - **Universal Model Adapters**: Direct HTTP inference across Anthropic Claude, OpenAI, and Google Gemini using strictly Python standard library (`urllib.request`).
 - **Model Context Protocol (MCP) Server**: Stdio JSON-RPC 2.0 server connecting seamlessly to **Cursor**, **Claude Code**, **Antigravity**, and **VS Code**.
 - **Git Lock Broker**: Mediates multi-agent Git write races and recovers orphaned locks via OS-level PID liveness inspection (`os.kill(pid, 0)`).
@@ -86,7 +86,7 @@ See the complete [MCP Integration Tutorial](docs/mcp_tutorial.md) for ready-to-u
                                          v
                      ┌───────────────────────────────────────┐
                      │   Incierge Semantic Sandbox           │
-                     │   - AST Static Code Analysis          │
+                     │   - Lexical Command Check             │
                      │   - Command Peeler & Tokenizer        │
                      │   - 7 Blocking Conditions Gate        │
                      └──────────┬─────────────────┬──────────┘

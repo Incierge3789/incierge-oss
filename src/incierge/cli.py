@@ -4,9 +4,10 @@
 
 Zero-dependency CLI providing:
 - `incierge init`: Scaffold autonomous zero-human governance into any repo
-- `incierge sandbox`: Evaluate commands against 7 Blocking conditions
+- `incierge sandbox`: Evaluate commands against 7 Blocking conditions / run MCP server
 - `incierge broker`: Git concurrency index.lock manager
 - `incierge gate`: Rule 5 empty judgment and pre-commit self-checker
+- `incierge adapter`: Model execution adapter formatting and provider inspection
 """
 from __future__ import annotations
 
@@ -18,9 +19,11 @@ import sys
 from typing import List, Optional
 
 from incierge import __version__
-from incierge.sandbox.interceptor import evaluate_command
+from incierge.adapter import Message, ModelRequest, get_adapter
 from incierge.broker.lock import GitLockBroker, LockTimeoutError
 from incierge.gate.selfcheck import check_precommit
+from incierge.sandbox.interceptor import evaluate_command
+from incierge.sandbox.mcp import run_mcp_server
 
 
 DOCTRINE_TEMPLATE = """# INCIERGE OPERATING DOCTRINE (Autonomous Agent Specification)
@@ -147,12 +150,45 @@ def cmd_gate(args: argparse.Namespace) -> int:
     return 0 if res["passed"] else 1
 
 
+def cmd_adapter(args: argparse.Namespace) -> int:
+    """Inspect and format requests across multi-model providers."""
+    if args.action == "list":
+        providers = ["anthropic", "openai", "gemini"]
+        print("[adapter] Supported model providers:")
+        for p in providers:
+            print(f"  - {p}")
+        return 0
+
+    if args.action == "format":
+        try:
+            adapter = get_adapter(args.provider_or_model)
+        except ValueError as e:
+            print(f"[adapter: ERROR] {e}", file=sys.stderr)
+            return 1
+
+        req = ModelRequest(
+            model=args.provider_or_model,
+            messages=[Message(role="user", content=args.prompt)],
+            system_prompt=args.system,
+        )
+        formatted = adapter.format_request(req)
+        print(json.dumps(formatted, indent=2, ensure_ascii=False))
+        return 0
+
+    return 0
+
+
 def main(argv: Optional[List[str]] = None) -> int:
     if argv is None:
         argv = sys.argv[1:]
 
     # Special handling for `sandbox` to avoid option parsing collisions (e.g. `sandbox ls -la`)
     if argv and argv[0] == "sandbox":
+        if len(argv) > 1 and argv[1] == "mcp":
+            # Launch stdio MCP server
+            run_mcp_server()
+            return 0
+
         cmd_args = []
         sb_flags = []
         i = 1
@@ -219,6 +255,14 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_gate.add_argument("files", nargs="*", help="Python files to check")
     p_gate.add_argument("--json", action="store_true", help="Output JSON summary")
     p_gate.set_defaults(func=cmd_gate)
+
+    # adapter
+    p_adp = subparsers.add_parser("adapter", help="Multi-model execution adapter commands")
+    p_adp.add_argument("action", choices=["list", "format"])
+    p_adp.add_argument("--provider-or-model", "-m", default="claude", help="Provider or model name")
+    p_adp.add_argument("--prompt", "-p", default="Hello, world!", help="Prompt text")
+    p_adp.add_argument("--system", "-s", default=None, help="System prompt")
+    p_adp.set_defaults(func=cmd_adapter)
 
     args = parser.parse_args(argv)
     return args.func(args)

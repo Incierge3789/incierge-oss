@@ -196,7 +196,24 @@ class MCPServer:
                 },
             })
 
-        resp = self.handle_request(req)
+        if not isinstance(req, dict):
+            # JSON-RPC 2.0: a request must be an object (batches are not supported by this server)
+            return json.dumps({
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32600, "message": "Invalid Request: expected a JSON object"},
+            })
+        try:
+            resp = self.handle_request(req)
+        except Exception as exc:  # noqa: BLE001 — one malformed request must not terminate the server
+            req_id = req.get("id")
+            if req_id is None:
+                return None
+            return json.dumps({
+                "jsonrpc": "2.0",
+                "id": req_id,
+                "error": {"code": -32603, "message": f"Internal error: {type(exc).__name__}"},
+            })
         if resp is not None:
             return json.dumps(resp, ensure_ascii=False)
         return None
@@ -209,7 +226,14 @@ def run_mcp_server(in_stream: Optional[TextIO] = None, out_stream: Optional[Text
     server = MCPServer()
 
     for line in in_s:
-        resp = server.process_message(line)
+        try:
+            resp = server.process_message(line)
+        except Exception as exc:  # noqa: BLE001 — keep serving; report the failure on the protocol channel
+            resp = json.dumps({
+                "jsonrpc": "2.0",
+                "id": None,
+                "error": {"code": -32603, "message": f"Internal error: {type(exc).__name__}"},
+            })
         if resp is not None:
             out_s.write(resp + "\n")
             out_s.flush()

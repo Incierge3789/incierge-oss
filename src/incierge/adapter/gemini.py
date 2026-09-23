@@ -26,17 +26,25 @@ class GeminiAdapter(BaseAdapter):
     DEFAULT_MODEL = "gemini-2.5-flash"
     BASE_API_URL = "https://generativelanguage.googleapis.com/v1beta/models"
 
-    def get_endpoint_url(self, request: ModelRequest, api_key: Optional[str] = None) -> str:
+    @staticmethod
+    def _resolve_key(api_key: Optional[str]) -> str:
         key = api_key or os.environ.get("GEMINI_API_KEY") or os.environ.get("GOOGLE_API_KEY", "")
         if not key:
             raise AdapterError("GEMINI_API_KEY (or GOOGLE_API_KEY) is not configured or provided")
+        return key
+
+    def get_endpoint_url(self, request: ModelRequest, api_key: Optional[str] = None) -> str:
+        # The key is sent in the `x-goog-api-key` header, never in the URL: URLs end up in proxy and
+        # access logs and in `HTTPError.url`, which the adapter chains into its own exceptions.
+        self._resolve_key(api_key)
         model = request.model or self.default_model or self.DEFAULT_MODEL
         base = os.environ.get("GEMINI_BASE_URL", self.BASE_API_URL).rstrip("/")
-        return f"{base}/{model}:generateContent?key={key}"
+        return f"{base}/{model}:generateContent"
 
     def get_headers(self, request: ModelRequest, api_key: Optional[str] = None) -> Dict[str, str]:
         return {
             "Content-Type": "application/json",
+            "x-goog-api-key": self._resolve_key(api_key),
         }
 
     def format_request(self, request: ModelRequest) -> Dict[str, Any]:

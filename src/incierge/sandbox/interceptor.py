@@ -8,10 +8,16 @@ and path normalization, without external system dependencies.
 
 Rules enforced:
 1. `git reset --hard` — irreversible uncommitted work discard
-2. `git push --force` / `-f` — remote history destruction
+2. `git push --force` / `-f` (also combined short flags such as `-vf`), `+<refspec>`, `--mirror`
+   — remote history destruction
 3. `rm -rf /` / root / `$HOME` / parent — catastrophic filesystem deletion
 4. `DROP TABLE` / `DROP DATABASE` — database deletion via SQL clients
 5. `git clean -f` — untracked working tree file destruction
+
+Nested execution is evaluated with the same rules, recursively: command substitution
+(`$(...)` and backticks, including inside double quotes), `sh -c` / `bash -c` style
+scripts, `eval`, and here-documents fed to a shell. Nesting deeper than
+`MAX_NESTING_DEPTH` is blocked rather than trusted.
 """
 from __future__ import annotations
 
@@ -28,6 +34,9 @@ BLOCKING_PATTERNS = [
     r"git\s+reset\s+--hard",
     r"git\s+push\s+.*--force",
     r"git\s+push\s+.*-f\b",
+    r"git\s+push\s+(?:.*\s)?-[a-z]*f[a-z]*(?:\s|$)",
+    r"git\s+push\s+.*\s\+\S",
+    r"git\s+push\s+.*--mirror",
     r"rm\s+-(?:rf|fr)\s+[/~]",
     r"drop\s+(?:table|database)\b",
     r"git\s+clean\s+-[a-zA-Z]*f",
@@ -61,6 +70,9 @@ _RESERVED = {"if", "then", "else", "elif", "fi", "while", "until", "do", "done",
 _PUNCT = set(";&|()<>")
 _SQL_CLIENTS = ("psql", "mysql", "mariadb", "sqlite3", "clickhouse-client", "sqlcmd", "mongosh", "cqlsh")
 _HEREDOC_RE = re.compile(r"<<-?\s*(['\"]?)([A-Za-z0-9_]+)\1")
+_SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish"}
+_SHELL_VALUE_OPTS = {"-o", "+o", "-O", "+O"}
+MAX_NESTING_DEPTH = 4
 
 
 @dataclass
@@ -123,6 +135,109 @@ def _strip_heredocs(s: str) -> str:
                 i += 1
         i += 1
     return "\n".join(out)
+
+
+def _shell_heredoc_bodies(s: str) -> List[str]:
+    """Bodies of here-documents whose consuming command is a shell (or `eval`).
+
+    `_strip_heredocs` drops every body so that data written with `cat <<EOF > file`
+    is not mistaken for commands. A body fed to `bash <<EOF` *is* executed, so it
+    must be evaluated like any other script.
+    """
+    lines = s.split("\n")
+    bodies: List[str] = []
+    i = 0
+    while i < len(lines):
+        line = lines[i]
+        m = _HEREDOC_RE.search(line)
+        if m and not re.search(r"<<<", line[max(0, m.start() - 1):m.end() + 1]):
+            delim = m.group(2)
+            body: List[str] = []
+            i += 1
+            while i < len(lines) and lines[i].strip() != delim:
+                body.append(lines[i])
+                i += 1
+            try:
+                head_cmds = split_commands(line[:m.start()])
+            except ValueError:
+                head_cmds = [["sh"]]  # cannot tell the consumer: treat the body as executed
+            consumer = _peel_wrappers(head_cmds[-1]) if head_cmds else []
+            if consumer and (os.path.basename(consumer[0]) in _SHELLS or consumer[0] == "eval"):
+                bodies.append("\n".join(body))
+        i += 1
+    return bodies
+
+
+def _substitutions(s: str) -> List[str]:
+    """Bodies of `$(...)` and backtick command substitutions outside single quotes.
+
+    Double quotes do not stop substitution in POSIX shells, so bodies inside
+    double-quoted strings are returned too. Nested substitutions are reached by
+    the recursive evaluation of each body.
+    """
+    out: List[str] = []
+    i, n = 0, len(s)
+    state = "normal"  # normal | single | double
+    while i < n:
+        c = s[i]
+        if state == "single":
+            if c == "'":
+                state = "normal"
+            i += 1
+            continue
+        if c == "\\":
+            i += 2
+            continue
+        if state == "normal" and c == "'":
+            state = "single"
+            i += 1
+            continue
+        if c == '"':
+            state = "double" if state == "normal" else "normal"
+            i += 1
+            continue
+        if c == "$" and i + 1 < n and s[i + 1] == "(" and not (i + 2 < n and s[i + 2] == "("):
+            depth, j = 1, i + 2
+            while j < n and depth:
+                if s[j] == "(":
+                    depth += 1
+                elif s[j] == ")":
+                    depth -= 1
+                j += 1
+            out.append(s[i + 2:j - 1] if depth == 0 else s[i + 2:])
+            i = j
+            continue
+        if c == "`":
+            j = i + 1
+            while j < n and s[j] != "`":
+                j += 2 if s[j] == "\\" else 1
+            out.append(s[i + 1:j])
+            i = j + 1
+            continue
+        i += 1
+    return [b for b in out if b.strip()]
+
+
+def _nested_script(cmd: List[str]) -> Optional[str]:
+    """Script text executed by `sh -c <script>` style shells or by `eval`, if any."""
+    head = os.path.basename(cmd[0])
+    if head == "eval":
+        return " ".join(cmd[1:])
+    if head not in _SHELLS:
+        return None
+    i = 1
+    while i < len(cmd):
+        tok = cmd[i]
+        if tok in _SHELL_VALUE_OPTS:
+            i += 2
+            continue
+        if tok.startswith("-") and not tok.startswith("--") and "c" in tok[1:]:
+            return cmd[i + 1] if i + 1 < len(cmd) else ""
+        if tok.startswith(("-", "+")):
+            i += 1
+            continue
+        return None  # a script file operand: its content is outside this sandbox's view
+    return None
 
 
 def split_commands(target: str) -> List[List[str]]:
@@ -315,10 +430,17 @@ def _check_git(cmd: List[str]) -> Optional[str]:
     if subcmd == "reset" and "--hard" in sub_args:
         return "git reset --hard is irreversible uncommitted discard"
     if subcmd == "push":
-        has_f = any(a in ("-f", "--force") for a in sub_args)
+        # `-f` also hides inside combined short flags (`-vf`, `-fu`); `+<refspec>` forces that ref
+        # regardless of flags; `--mirror` overwrites and prunes every remote ref.
+        has_f = any(a == "--force" or (a.startswith("-") and not a.startswith("--") and "f" in a[1:])
+                    for a in sub_args)
         has_lease = any(a.startswith("--force-with-lease") for a in sub_args)
         if has_f and not has_lease:
             return "git push --force destroys remote upstream history"
+        if any(len(a) > 1 and a.startswith("+") for a in sub_args):
+            return "git push +<refspec> force-updates remote history"
+        if "--mirror" in sub_args:
+            return "git push --mirror overwrites and prunes remote refs"
     if subcmd == "clean":
         for a in sub_args:
             if a.startswith("-") and "f" in a:
@@ -334,10 +456,32 @@ def _check_sql(cmd: List[str]) -> Optional[str]:
     return None
 
 
-def evaluate_command(command: str, cwd: Optional[str] = None) -> SandboxDecision:
+def _nested_block(inner: SandboxDecision) -> SandboxDecision:
+    return SandboxDecision(
+        allowed=False,
+        reason=f"Nested execution: {inner.reason}",
+        violation_type=inner.violation_type,
+        command_head=inner.command_head,
+    )
+
+
+def evaluate_command(command: str, cwd: Optional[str] = None, _depth: int = 0) -> SandboxDecision:
     """Evaluate a shell command string against the 7 Blocking conditions."""
     if not command or not command.strip():
         return SandboxDecision(allowed=True, reason="Empty command", command_head="")
+    if _depth > MAX_NESTING_DEPTH:
+        return SandboxDecision(
+            allowed=False,
+            reason=f"Nested execution deeper than {MAX_NESTING_DEPTH} levels is not evaluated",
+            violation_type="nesting_too_deep",
+        )
+
+    # 0. Nested execution runs with the same rules: command substitution and here-documents
+    #    fed to a shell. `sh -c` / `eval` scripts are handled per command below.
+    for body in _substitutions(command) + _shell_heredoc_bodies(command):
+        inner = evaluate_command(body, cwd=cwd, _depth=_depth + 1)
+        if not inner.allowed:
+            return _nested_block(inner)
 
     # 1. Shell tokenization
     try:
@@ -361,6 +505,12 @@ def evaluate_command(command: str, cwd: Optional[str] = None) -> SandboxDecision
         if not peeled:
             continue
         head = peeled[0]
+
+        script = _nested_script(peeled)
+        if script and script.strip():
+            inner = evaluate_command(script, cwd=cwd, _depth=_depth + 1)
+            if not inner.allowed:
+                return _nested_block(inner)
 
         git_viol = _check_git(peeled)
         if git_viol:

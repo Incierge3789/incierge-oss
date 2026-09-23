@@ -5,6 +5,7 @@
 Verifies initialize, ping, tools/list, tools/call (positive and negative controls),
 and protocol error handling.
 """
+import io
 import json
 from pathlib import Path
 import sys
@@ -151,6 +152,28 @@ class TestMCPServer(unittest.TestCase):
         )
         self.assertIn("error", resp)
         self.assertEqual(resp["error"]["code"], -32601)
+
+    def test_non_object_requests_negative_control(self):
+        """Negative control: valid JSON that is not a request object returns an error, never raises."""
+        for raw in ("[]", "123", '"text"', "null",
+                    json.dumps({"jsonrpc": "2.0", "id": 7, "method": "tools/call", "params": ["x"]})):
+            resp_str = self.server.process_message(raw)
+            self.assertIsNotNone(resp_str, raw)
+            resp = json.loads(resp_str)
+            self.assertIn("error", resp, raw)
+            self.assertIn(resp["error"]["code"], (-32600, -32603), raw)
+
+    def test_server_loop_survives_bad_message(self):
+        """Negative control: a malformed line does not terminate the server; the next request is served."""
+        from incierge.sandbox.mcp import run_mcp_server
+        lines = "[]\n" + json.dumps({"jsonrpc": "2.0", "id": 2, "method": "ping"}) + "\n"
+        out = io.StringIO()
+        run_mcp_server(in_stream=io.StringIO(lines), out_stream=out)
+        replies = [json.loads(x) for x in out.getvalue().splitlines() if x.strip()]
+        self.assertEqual(len(replies), 2)
+        self.assertEqual(replies[0]["error"]["code"], -32600)
+        self.assertEqual(replies[1]["id"], 2)
+        self.assertNotIn("error", replies[1])
 
     def test_malformed_json_negative_control(self):
         """Negative control: sending non-JSON payload returns -32700 parse error."""

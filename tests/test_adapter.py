@@ -346,6 +346,19 @@ class TestModelAdapters(unittest.TestCase):
         self.assertEqual(ctx.exception.status_code, 401)
         self.assertIn("Invalid API key", ctx.exception.response_body)
 
+    def test_gemini_key_is_sent_in_header_not_url(self):
+        """Negative control: the Gemini key never appears in the URL (proxy/access logs, HTTPError.url)."""
+        adapter = GeminiAdapter()
+        req = ModelRequest(model="gemini-2.5-flash", messages=[Message(role="user", content="Hi")])
+        url = adapter.get_endpoint_url(req, api_key="replace_me")
+        self.assertNotIn("replace_me", url)
+        self.assertNotIn("key=", url)
+        self.assertTrue(url.endswith("gemini-2.5-flash:generateContent"))
+        self.assertEqual(adapter.get_headers(req, api_key="replace_me")["x-goog-api-key"], "replace_me")
+        with patch.dict("os.environ", {}, clear=True):
+            with self.assertRaises(AdapterError):
+                adapter.get_endpoint_url(req, api_key=None)
+
     def test_missing_api_key_negative_control(self):
         """Negative control: executing without API key raises AdapterError."""
         with patch.dict("os.environ", {}, clear=True):

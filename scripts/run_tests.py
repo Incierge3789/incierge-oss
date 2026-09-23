@@ -12,7 +12,8 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-TESTS = sorted((ROOT / "scripts/tests").glob("test_*.py"))
+# 走査不能 / 判定不能: テストディレクトリが存在しない場合は 0 件と読まない
+TESTS = sorted((ROOT / "scripts/tests").glob("test_*.py")) + sorted((ROOT / "tests").glob("test_*.py"))
 
 
 def main() -> int:

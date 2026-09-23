@@ -32,7 +32,7 @@ from typing import List, Optional, Set, Tuple
 # Fallback regex patterns when shlex cannot tokenize (e.g. unclosed quotes)
 BLOCKING_PATTERNS = [
     r"git\s+reset\s+--hard",
-    r"git\s+push\s+.*--force",
+    r"git\s+push\s+.*--force(?!-with-lease)",
     r"git\s+push\s+.*-f\b",
     r"git\s+push\s+(?:.*\s)?-[a-z]*f[a-z]*(?:\s|$)",
     r"git\s+push\s+.*\s\+\S",
@@ -73,6 +73,11 @@ _HEREDOC_RE = re.compile(r"<<-?\s*(['\"]?)([A-Za-z0-9_]+)\1")
 _SHELLS = {"sh", "bash", "zsh", "dash", "ksh", "fish"}
 _SHELL_VALUE_OPTS = {"-o", "+o", "-O", "+O"}
 MAX_NESTING_DEPTH = 4
+# Constructs that execute text: command substitution, a shell or `eval` / `source` invoked anywhere
+# (`sh -c`, `| bash`, `bash <<EOF`). Searched outside single quotes, where they are inert.
+_EXEC_CONSTRUCT_RE = re.compile(
+    r"\$\(|`|(?<![\w./-])(?:ba|z|da|k|fi)?sh(?![\w.-])|(?<![\w-])(?:eval|source)(?![\w-])")
+_SINGLE_QUOTED_RE = re.compile(r"'[^']*'")
 
 
 @dataclass
@@ -456,6 +461,32 @@ def _check_sql(cmd: List[str]) -> Optional[str]:
     return None
 
 
+def _execution_backstop(command: str) -> Optional[str]:
+    """Fail-closed backstop for nested execution the structural parser may mis-read.
+
+    Shell grammar inside substitutions and here-documents (quoted parentheses, a here-document
+    piped into `sh`, ...) is too rich to parse exactly with a lexer. Rather than chase each
+    spelling, block when text that *executes* is present outside single quotes and a destructive
+    operation appears anywhere in the command. Plain data such as `echo 'git reset --hard'` or a
+    here-document written to a file carries no execution construct and stays allowed.
+    """
+    if not _EXEC_CONSTRUCT_RE.search(_SINGLE_QUOTED_RE.sub(" ", command)):
+        return None
+    low = command.lower()
+    for pat in BLOCKING_PATTERNS:
+        if re.search(pat, low):
+            return pat
+    return None
+
+
+def _backstop_type(pattern: str) -> str:
+    if pattern.startswith("git"):
+        return "git_destructive_operation"
+    if pattern.startswith("rm"):
+        return "filesystem_destructive_operation"
+    return "sql_destructive_operation"
+
+
 def _nested_block(inner: SandboxDecision) -> SandboxDecision:
     return SandboxDecision(
         allowed=False,
@@ -538,6 +569,16 @@ def evaluate_command(command: str, cwd: Optional[str] = None, _depth: int = 0) -
                 violation_type="sql_destructive_operation",
                 command_head=head,
             )
+
+    backstop = _execution_backstop(command)
+    if backstop:
+        return SandboxDecision(
+            allowed=False,
+            reason=f"7 Blocking Condition violated: destructive operation inside nested execution "
+                   f"(conservative backstop: {backstop})",
+            violation_type=_backstop_type(backstop),
+            command_head=cmds[0][0] if cmds and cmds[0] else "",
+        )
 
     return SandboxDecision(
         allowed=True,

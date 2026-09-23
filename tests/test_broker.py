@@ -74,5 +74,23 @@ class TestGitLockBroker(unittest.TestCase):
             broker.release()
 
 
+    def test_live_holder_is_never_stale_negative_control(self):
+        """陰性対照: 生きている holder の lock は、閾値より古くても stale にせず奪わない (相互排除を守る)。"""
+        with tempfile.TemporaryDirectory() as td:
+            repo = pathlib.Path(td)
+            gitdir = repo / ".git"
+            gitdir.mkdir()
+            lock_file = gitdir / "index.lock"
+            lock_file.write_text(f"{os.getpid()}\n", encoding="utf-8")  # この test process = 生存
+            os.utime(lock_file, (1000000000.0, 1000000000.0))
+            broker = GitLockBroker(repo_path=repo, lock_timeout=0.2, stale_threshold=5.0)
+            status = broker.check_lock()
+            self.assertTrue(status["holder_alive"])
+            self.assertFalse(status["is_stale"])
+            self.assertTrue(status["long_held"])
+            self.assertFalse(broker.break_lock_if_stale())
+            self.assertTrue(lock_file.exists(), "live holder's lock must not be unlinked")
+
+
 if __name__ == "__main__":
     unittest.main()

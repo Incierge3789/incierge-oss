@@ -126,12 +126,14 @@ class GitLockBroker:
         reason = ""
 
         if pid is not None:
+            # A live holder is never reclaimed, however old the lock is: taking it would break
+            # mutual exclusion for a writer that is still running. Age only matters when the
+            # holder is dead or unknown.
             if not self.is_pid_alive(pid):
                 should_reclaim = True
                 reason = f"holder PID {pid} is terminated (dead process)"
             elif age > self.stale_threshold:
-                should_reclaim = True
-                reason = f"holder PID {pid} exceeded stale threshold ({age:.1f}s > {self.stale_threshold}s)"
+                self.log(f"lock held by live PID {pid} for {age:.1f}s (> {self.stale_threshold}s); not reclaimed")
         else:
             if age > self.stale_threshold:
                 should_reclaim = True

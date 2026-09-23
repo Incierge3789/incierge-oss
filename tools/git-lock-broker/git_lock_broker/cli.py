@@ -54,8 +54,10 @@ def main(argv: List[str] | None = None) -> int:
         print(f"LOCKED: {broker.lock_file} exists.")
         print(f"  Holder PID: {pid} ({status_desc})")
         print(f"  Age:        {age:.2f}s (stale threshold: {broker.stale_threshold}s)")
-        if not is_alive or age > broker.stale_threshold:
+        if is_alive is False or (is_alive is None and age > broker.stale_threshold):
             print("  Verdict:    RECLAIMABLE (stale)")
+        elif is_alive and age > broker.stale_threshold:
+            print("  Verdict:    ACTIVE (long-held by a live process; not reclaimed)")
         else:
             print("  Verdict:    ACTIVE (in-flight transaction)")
         return 0

@@ -93,11 +93,10 @@ class GitLockBroker:
         holder_pid, holder_cmd = self._find_lock_holder()
         alive = self._is_pid_alive(holder_pid) if holder_pid else False
 
-        is_stale = False
-        if not alive and age >= 1.0:
-            is_stale = True
-        elif age > self.stale_threshold:
-            is_stale = True
+        # A live holder is never stale, however old the lock is: breaking it would let a second
+        # writer in while the first is still running. Age only decides for dead or unknown holders.
+        is_stale = (not alive) and age >= 1.0
+        long_held = alive and age > self.stale_threshold
 
         return {
             "locked": True,
@@ -107,6 +106,7 @@ class GitLockBroker:
             "holder_cmd": holder_cmd,
             "holder_alive": alive,
             "is_stale": is_stale,
+            "long_held": long_held,
             "reason": f"Lock held by PID {holder_pid} (alive={alive}, age={age:.1f}s, stale={is_stale})",
         }
 

@@ -100,6 +100,11 @@ class TestSandboxInterceptor(unittest.TestCase):
             "echo \"`git reset --hard`\"",
             "bash <<'EOF'\ngit reset --hard\nEOF",
             "sh -c \"sh -c 'git reset --hard'\"",
+            # Review r2: quoted parenthesis inside a substitution / here-document piped into a shell
+            "echo \"$(printf ')'; git reset --hard)\"",
+            "cat <<'EOF' | sh\ngit reset --hard\nEOF",
+            "cat <<'EOF' | bash -s\nrm -rf /\nEOF",
+            "source <(echo 'git clean -fdx')",
         ]
         for cmd in dangerous:
             dec = evaluate_command(cmd)
@@ -114,6 +119,8 @@ class TestSandboxInterceptor(unittest.TestCase):
             "echo \"$(date)\"",
             "echo 'literal $(git reset --hard) in single quotes'",
             "cat <<'EOF' > notes.md\ngit reset --hard discards work\nEOF",
+            "grep -n 'git reset --hard' docs/*.md | head -5",
+            "bash -c 'git push --force-with-lease origin main'",
         ]
         for cmd in safe:
             dec = evaluate_command(cmd)

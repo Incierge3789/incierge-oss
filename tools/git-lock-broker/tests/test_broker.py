@@ -104,5 +104,19 @@ class TestGitLockBroker(unittest.TestCase):
         self.assertIn("initial commit", log.stdout)
 
 
+    def test_live_holder_is_never_reclaimed_negative_control(self):
+        """A live holder's lock is not reclaimed however old it is; a dead holder's lock still is."""
+        lock = self.broker.lock_file
+        lock.parent.mkdir(parents=True, exist_ok=True)
+        lock.write_text(f"pid: {os.getpid()}\n", encoding="utf-8")
+        os.utime(lock, (1000000000.0, 1000000000.0))
+        self.assertFalse(self.broker.reclaim_stale_lock_if_needed())
+        self.assertTrue(lock.exists(), "live holder's lock must not be unlinked")
+        lock.write_text("pid: 99999999\n", encoding="utf-8")
+        os.utime(lock, (1000000000.0, 1000000000.0))
+        self.assertTrue(self.broker.reclaim_stale_lock_if_needed())
+        self.assertFalse(lock.exists())
+
+
 if __name__ == "__main__":
     unittest.main()

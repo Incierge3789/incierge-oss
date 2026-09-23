@@ -37,3 +37,10 @@ test:
 
 demo:
 	sh examples/minimal/run.sh
+
+dist:
+	$(PYTHON) -m build
+
+test-dist:
+	$(PYTHON) scripts/verify_distribution.py
+

@@ -1,0 +1,74 @@
+name: Release & PyPI Distribution
+
+on:
+  release:
+    types: [published]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: Build & Verify Cleanroom Distributions
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Initialize repository test configuration
+        run: |
+          make setup
+
+      - name: Gate: Pre-release Forensic Secrecy Scan
+        run: |
+          python3 scripts/scan_forensic.py --all
+
+      - name: Gate: Full Test Suite Verification
+        run: |
+          python3 scripts/run_tests.py
+
+      - name: Install build toolchain
+        run: |
+          python3 -m pip install --upgrade pip build twine
+
+      - name: Build sdist and wheel
+        run: |
+          python3 -m build
+
+      - name: Verify distribution archives
+        run: |
+          python3 -m twine check dist/*
+
+      - name: Upload distribution artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+
+  publish-to-pypi:
+    name: Publish to PyPI via Trusted Publishing (OIDC)
+    needs: [build]
+    runs-on: ubuntu-latest
+    environment:
+      name: pypi
+      url: https://pypi.org/p/incierge
+    permissions:
+      id-token: write
+
+    steps:
+      - name: Download distribution artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: python-package-distributions
+          path: dist/
+
+      - name: Publish package distribution to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          skip-existing: true

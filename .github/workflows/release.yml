@@ -25,11 +25,11 @@ jobs:
         run: |
           make setup
 
-      - name: Gate: Pre-release Forensic Secrecy Scan
+      - name: "Gate: Pre-release Forensic Secrecy Scan"
         run: |
           python3 scripts/scan_forensic.py --all
 
-      - name: Gate: Full Test Suite Verification
+      - name: "Gate: Full Test Suite Verification"
         run: |
           python3 scripts/run_tests.py
 

@@ -1,8 +1,100 @@
-# Architecture
+# Architecture of Incierge
 
-Four gates, one pattern table, two schemas. Everything else is a control.
+Incierge provides machine-enforced governance, semantic sandboxing, and execution safety for autonomous AI software engineering workflows.
 
+---
+
+## High-Level System Architecture
+
+```text
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          1. Agent Interface Layer                           │
+│  - Model Context Protocol (MCP) Server (stdio JSON-RPC 2.0)                 │
+│  - Universal Model Adapters (Claude / OpenAI / Gemini / Mock)                │
+│  - Zero External Dependencies (urllib & standard library)                   │
+└──────────────────────────────────────┬──────────────────────────────────────┘
+                                       │
+                                       v
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          2. Semantic Sandbox Engine                         │
+│  - Shell Tokenization & Wrapper Peeling (sudo, env, nohup, timeout, xargs)  │
+│  - 7 Blocking Conditions Gate (git reset --hard, rm -rf /, DROP TABLE)      │
+│  - AST-Based Python Static Code Verification                                │
+│  - Immediate Fail-Closed Interception before Subprocess Execution           │
+└──────────────────────────────────────┬──────────────────────────────────────┘
+                                       │
+                                       v
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          3. Execution & Storage Layer                       │
+│  - Git Concurrency Lock Broker (PID liveness check via os.kill(pid, 0))     │
+│  - Safe Subprocess Runner & Working Tree Isolator                           │
+└──────────────────────────────────────┬──────────────────────────────────────┘
+                                       │
+                                       v
+┌─────────────────────────────────────────────────────────────────────────────┐
+│                          4. Governance & Content Guards                     │
+│  - 3-Tier Forensic Content Scanner (docs/prereg.scan.md + config/literals)  │
+│  - Single Permitted Push Destination Enforcement                            │
+│  - Sprint Phase Lifecycle Gate (9 phases, forward-only, no skipping)        │
+│  - Non-Falsifiable Control & Tautological Detection Engine                  │
+└─────────────────────────────────────────────────────────────────────────────┘
 ```
+
+---
+
+## 1. The Semantic Sandbox Engine (`incierge.sandbox`)
+
+The Semantic Sandbox operates as a preemptive interceptor positioned between the autonomous agent and the host OS.
+
+### Wrapper Peeling & Canonical Tokenization
+Agents frequently invoke destructive commands through innocent-looking shell wrappers (e.g., `sudo -u root git reset --hard` or `env FOO=1 xargs rm -rf /`).
+The sandbox peels known command wrappers recursively:
+- Standard execution wrappers: `env`, `nohup`, `nice`, `sudo`, `doas`, `stdbuf`, `timeout`
+- Batch pipelines: `xargs` with argument flags
+- Path prefixes: resolving `/bin/rm`, `/usr/bin/git` to canonical forms.
+
+### Preemptive 7 Blocking Enforcement
+If a normalized command violates any of the 7 Blocking Conditions:
+1. `git reset --hard` / `git checkout -- .` (irreversible uncommitted discard)
+2. `git push --force` / `-f` (remote history destruction)
+3. `rm -rf /` / `~` / `$HOME` / `.git` / shallow root paths (catastrophic filesystem deletion)
+4. `DROP TABLE` / `DROP DATABASE` (database destruction via SQL CLI)
+5. `git clean -f` (untracked working tree file destruction)
+
+The command is blocked immediately with a structured `SandboxDecision(allowed=False)`. No subprocess is spawned. The refusal reason is returned to the agent's context, allowing it to self-correct autonomously.
+
+---
+
+## 2. Universal Model Adapters (`incierge.adapter`)
+
+To eliminate runtime fragility caused by third-party SDK dependencies and version mismatches, `incierge` implements direct HTTP inference adapters:
+- **Anthropic Claude Adapter**: Connects to the Anthropic Messages API (`/v1/messages`).
+- **OpenAI Adapter**: Connects to OpenAI-compatible Chat Completion APIs (`/v1/chat/completions`).
+- **Google Gemini Adapter**: Connects to the Google AI Studio Gemini API (`generateContent`).
+- **Mock Adapter**: Offline deterministic state machine for local testing and CI without API keys.
+
+All adapters share a unified abstraction:
+- `ModelRequest(model, messages, tools, temperature)`
+- `ModelResponse(content, tool_calls, usage)`
+- `ToolDefinition(name, description, parameters)`
+
+---
+
+## 3. Git Concurrency Lock Broker (`tools/git-lock-broker`)
+
+Multi-agent swarms working concurrently within a single Git working tree inevitably trigger lock contention (`.git/index.lock`). Additionally, hard-terminated agent processes leave behind stale lock files that halt all future operations.
+
+The Git Concurrency Lock Broker solves this without external daemons:
+1. **OS-Level PID Liveness**: When an existing lock file contains a PID, the broker issues `os.kill(pid, 0)`:
+   - If the process is dead (raises `ProcessLookupError`), the lock is safely unlinked.
+   - If the process is alive, the lock is respected.
+2. **Atomic Lock Creation**: Uses `O_CREAT | O_EXCL` for race-free lock acquisition with exponential backoff.
+
+---
+
+## 4. Governance & Content Guards
+
+```text
                      docs/prereg.scan.md          <- the only pattern table
                               |
                               | parsed (never copied)
@@ -19,75 +111,36 @@ Four gates, one pattern table, two schemas. Everything else is a control.
      |  phase_gate       (definition)  |  rejections logged outside the work tree
 ```
 
-## The three-outcome rule
-
-Every gate returns one of three things, with distinct exit codes:
+### The Three-Outcome Rule
+Every gate returns one of three outcomes with distinct exit codes:
 
 | exit | meaning |
 |---|---|
 | 0 | checked, and clean |
 | 1 | checked, and in violation |
-| 2 | **could not check** |
+| 2 | **could not check (undecidable)** |
 
-Exit 2 is the load-bearing one. A missing deny-list, an unreadable file, an
-unparsable pattern table, a binary blob, an empty record set, an unknown phase
-name — all of these exit 2 rather than 0.
+Exit 2 is the load-bearing mechanism. A missing deny-list, an unreadable file, an unparsable pattern table, a binary blob, an empty record set, an unknown phase name — all of these exit 2 rather than 0.
 
-The reason is not tidiness. If "could not check" returned 0, then every gate
-would have a documented way to be satisfied by breaking it, and breaking a
-check is always cheaper than passing it. If it returned 1, the cheapest fix for
-a red gate would be to rename the input until the gate stopped recognising it.
+If "could not check" returned 0, then every gate would have a documented way to be satisfied by breaking it. If it returned 1, the cheapest fix for a red gate would be to rename the input until the gate stopped recognizing it.
 
-## The single-definition-point rule
+### The Single-Definition-Point Rule
+`docs/prereg.scan.md` holds the patterns. `schema/phase_transitions.json` holds the phase list. `schema/ledger.json` holds the record types. Each is parsed by exactly one reader, and automated tests assert that no second copy exists anywhere in the repository.
 
-`docs/prereg.scan.md` holds the patterns. `schema/phase_transitions.json` holds
-the phase list. `schema/ledger.json` holds the record types. Each is parsed by
-exactly one reader, and two tests assert that no second copy exists anywhere in
-the repository — searching for probes taken from the definitions themselves,
-rather than for strings written into the test.
+### Why the Deny-List Is Not in the Repository
+Classes (a) and (d) are literal lists of real proper nouns. Publishing the deny-list would publish exactly the strings the deny-list exists to withhold: the pattern table would be its own leak.
 
-Duplicated definitions do not stay in sync; one copy gets fixed and the other
-keeps running. Writing the check as "there is no second copy" rather than "the
-copies agree" removes the failure mode instead of monitoring it.
+So the mechanism is public and the literals are not. `config/literals.json` is loaded at run time, is path-guarded in `.gitignore`, and its absence is **undecidable**, not empty. `config/literals.example.json` ships fictional entries so a fresh clone can run every control without any real list.
 
-## Why the deny-list is not in the repository
+### Why Controls Are Stored Next to What They Prove
+Positive-control payloads live in the pattern table, not in separate test files. Exclusion rules carry `example_hit` and `example_miss` in the same object as the exclusion regex.
 
-Classes (a) and (d) are literal lists of real proper nouns. Publishing the
-deny-list would publish exactly the strings the deny-list exists to withhold:
-the pattern table would be its own leak.
+`scripts/control_selfcheck.py` closes the loop: it re-matches every declared control against its own class and fails if a control has stopped firing. It runs in `pre-commit`, ensuring tests and rules never drift apart silently.
 
-So the mechanism is public and the literals are not. `config/literals.json` is
-loaded at run time, is path-guarded in `.gitignore`, and its absence is
-**undecidable**, not empty — a scanner that cannot load its deny-list has not
-cleared anything. `config/literals.example.json` ships fictional entries so a
-fresh clone can run every control without any real list.
+---
 
-A class may be declared empty (`c_customer_literal` is), but only with a stated
-reason, and the scanner prints that reason on every run. Zero findings from a
-class with no patterns is not evidence of absence, and the difference has to be
-visible in the output rather than inferable from the configuration.
+## 5. What this does not claim
 
-## Why controls are stored next to what they prove
+No priority and no superiority. Nothing here is asserted to be first, novel, or better than anything else, and the repository assumes contemporaneous work exists that it does not cite — a prior-art search has not been performed.
 
-Positive-control payloads live in the pattern table, not in the test files.
-Exclusion rules carry `example_hit` and `example_miss` in the same object as
-the exclusion regex.
-
-This is not about tidiness either. The moment a control matters is the moment
-someone edits the rule it guards; if the control lives in a separate file, that
-edit is exactly when the two drift apart, and the test keeps passing over a
-payload that no longer matches anything. Keeping them adjacent means whoever
-narrows a pattern is looking at the two cases the pattern has to keep apart.
-
-`scripts/control_selfcheck.py` closes the loop: it re-matches every declared
-control against its own class and fails if a control has stopped firing. It
-runs in `pre-commit`, not only in the test suite, because a check that only
-runs when someone remembers to run it is a check with an availability problem.
-
-## The layer model of the system this came from
-
-`docs/ja/ARCHITECTURE.md` is the private system's own layer document, copied
-byte-for-byte. It describes a larger structure than what is published here, and
-its internal cross-references point at files that are not part of this
-publication. It is included because the gates here are meaningful in relation
-to that structure, not because the structure is reproduced.
+What is claimed is narrower and checkable: the gates in this repository do what their controls demonstrate, on the machine you run them on.

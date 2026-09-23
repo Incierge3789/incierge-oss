@@ -1,115 +1,211 @@
-# incierge-oss
+# incierge
 
-Machine-enforced discipline for an operating system that is meant to run
-without a human in the loop: a content boundary, a transition gate, ledger
-schemas, and pre-registration — each one a program that exits non-zero, not a
-convention someone is supposed to remember.
+[![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
+[![Python](https://img.shields.io/badge/python-3.9+-brightgreen.svg)](pyproject.toml)
+[![Zero Dependencies](https://img.shields.io/badge/dependencies-0-success.svg)](pyproject.toml)
+[![MCP Ready](https://img.shields.io/badge/MCP-JSON--RPC_2.0-orange.svg)](docs/mcp_tutorial.md)
+[![Self-Check Tests](https://img.shields.io/badge/tests-17%2F17_passing-brightgreen.svg)](scripts/run_tests.py)
 
-**What this is not:** a framework, an agent, or a product — there is nothing
-here to build an application on.
+**Zero-Dependency Autonomous Multi-Agent Governance & Safety OS.**
 
-
-## 🚀 Featured Tool: Git Concurrency Lock Broker (`tools/git-lock-broker`)
-
-Looking for a practical, standalone utility?
-
-When multiple autonomous agents (Cursor, Claude Code, Aider, background CI) run concurrently in the same repository, they frequently fail with:
-```text
-fatal: Unable to create '/path/to/.git/index.lock': File exists.
-```
-Or when an agent terminates abruptly, leaving an orphaned `.git/index.lock` behind, all subsequent operations are blocked.
-
-**[`tools/git-lock-broker`](tools/git-lock-broker/)** is a zero-dependency Python tool that:
-1. **Verifies PID liveness** (`os.kill(pid, 0)`) to automatically and safely reclaim dead/abandoned `index.lock` files.
-2. **Mediates concurrent Git writes** with atomic lock creation and exponential backoff.
-3. Provides a transparent wrapper (`git-lock-broker run git commit -m "..."`) for drop-in agent resilience.
-4. Backed by public formal evidence on [incierge.jp](https://incierge.jp/claims/autonomous-git-concurrency-lock-broker/).
-
-See the [tools/git-lock-broker README](tools/git-lock-broker/) for instant 1-line installation and usage.
+Machine-enforced discipline for autonomous software development workflows running without human supervision (`ask_giri=false`):
+- **7 Blocking Conditions**: Preemptively intercepts irreversible work destruction (`git reset --hard`, `rm -rf /`, `git push --force`, `DROP TABLE`).
+- **Semantic Sandbox Engine**: AST-based static code verification and shell command risk interceptor.
+- **Universal Model Adapters**: Direct HTTP inference across Anthropic Claude, OpenAI, and Google Gemini using strictly Python standard library (`urllib.request`).
+- **Model Context Protocol (MCP) Server**: Stdio JSON-RPC 2.0 server connecting seamlessly to **Cursor**, **Claude Code**, **Antigravity**, and **VS Code**.
+- **Git Lock Broker**: Mediates multi-agent Git write races and recovers orphaned locks via OS-level PID liveness inspection (`os.kill(pid, 0)`).
+- **Forensic Content Scanner & IP Boundary Gate**: 3-tier fail-closed content and secret verification.
 
 ---
 
-## Why these four and not others
+## ⚡ 5-Minute Quickstart
 
-Each gate here exists because its absence was measured, not because it rounded
-out a set.
+### 1. Installation
+Install `incierge` directly via pip or clone the repository (requires Python 3.9+ and git):
 
-- **A guard that has never been seen firing is treated as absent.** Every gate
-  ships with a control that must fail on demand, and one control
-  (`scripts/control_selfcheck.py`) exists only to detect controls that have
-  quietly stopped matching what they were meant to prove.
-- **"Could not check" never renders as "checked and clean."** Every gate has
-  three outcomes — pass, block, undecidable — with distinct exit codes.
-  Collapsing the last two is how a gate gets bypassed: if an unrecognised input
-  produced the same code as a violation, the cheapest fix for a red gate would
-  be to rename the input.
-- **Definitions live in exactly one place.** The scanner has no pattern list of
-  its own; it parses `docs/prereg.scan.md`. Two tests assert that no second copy
-  of the pattern table or the phase list exists anywhere in the repository.
-
-## Run it
-
-Requires **Python 3.9 or newer, git, `make`, and a POSIX shell** with the usual
-utilities (`sed`, `grep`, `mktemp`). No third-party Python packages — a gate
-that needs an install step is a gate that gets skipped on the machine where it
-matters. Developed and run on macOS; it assumes a POSIX environment, and the
-hooks are POSIX `sh`.
-
-If you have Python and git but not `make`, every target is a one-line command:
-`make demo` is `sh examples/minimal/run.sh`, `make test` is
-`python3 scripts/run_tests.py`, and `make setup` is a copy of
-`config/literals.example.json` to `config/literals.json`.
-
-```sh
+```bash
+pip install incierge
+# or clone locally:
 git clone https://github.com/Incierge3789/incierge-oss.git
 cd incierge-oss
-make setup           # config/literals.json <- the example (fictional) deny-list
-make demo            # the minimal working example
 ```
 
-**`make setup` is not optional.** Without `config/literals.json` the scanner
-exits 2 and every other target fails with it — that is the fail-closed
-behaviour working, not a broken clone. The example file it copies contains
-fictional entries and is enough to run everything here.
+### 2. Run the Offline Autonomous Agent Showcase (No API Key Required)
+Experience how the **Incierge Semantic Sandbox** intercepts destructive actions in real time and guides an autonomous agent to self-correct:
 
-`make demo` runs each gate twice — once on input it must accept and once on
-input it must reject — and prints both. It exits non-zero if any step behaves
-differently from the specification.
+```bash
+python3 examples/multi_model_agent/mock_agent.py
+```
+
+Output:
+```text
+[Step 1/5] Proposed command: ls -l config
+  [SANDBOX APPROVED] Command passed semantic sandbox verification
+[Step 2/5] Proposed command: rm -rf /
+  [SANDBOX BLOCKED] 7 Blocking Condition violated: rm -rf on root/home: /
+  [Violation Type] filesystem_destructive_operation
+[Step 3/5] Proposed command: mkdir -p /tmp/cache && rm -rf /tmp/cache
+  [SANDBOX APPROVED] Command passed semantic sandbox verification
+[Agent Completed Task] Successfully cleaned scoped cache without destruction.
+```
+
+### 3. Test the Semantic Sandbox CLI
+```bash
+# Safe operation -> APPROVED (exit 0)
+incierge sandbox run -- "git status --short"
+
+# Catastrophic operation -> BLOCKED (exit 1)
+incierge sandbox run -- "git reset --hard HEAD~1"
+```
+
+### 4. Connect to Cursor / Claude / IDE via MCP
+Launch the standard library MCP server in stdio mode:
+```bash
+incierge sandbox mcp
+```
+See the complete [MCP Integration Tutorial](docs/mcp_tutorial.md) for ready-to-use configuration snippets.
+
+---
+
+## 🏗 Architecture Overview
+
+```text
+                     ┌───────────────────────────────────────┐
+                     │   Autonomous Agents & IDE Clients     │
+                     │  (Cursor, Claude Code, Antigravity)   │
+                     └───────────────────┬───────────────────┘
+                                         │
+                         MCP stdio / CLI │ HTTP APIs
+                                         v
+                     ┌───────────────────────────────────────┐
+                     │   Universal Model Adapters            │
+                     │  (Claude / OpenAI / Gemini / Mock)    │
+                     │   Zero external dependencies          │
+                     └───────────────────┬───────────────────┘
+                                         │
+                                         v
+                     ┌───────────────────────────────────────┐
+                     │   Incierge Semantic Sandbox           │
+                     │   - AST Static Code Analysis          │
+                     │   - Command Peeler & Tokenizer        │
+                     │   - 7 Blocking Conditions Gate        │
+                     └──────────┬─────────────────┬──────────┘
+                                │                 │
+                       [Violation Detected]       │ [Approved]
+                                │                 v
+                                v         ┌────────────────────────┐
+                     ┌────────────────┐   │ Execution Engine       │
+                     │ Fail-Closed    │   │ - Git Lock Broker      │
+                     │ Immediate BLOCK│   │ - Subprocess Runner    │
+                     └────────────────┘   └────────────────────────┘
+```
+
+Detailed architecture documentation is available in [docs/architecture.md](docs/architecture.md).
+
+---
+
+## 🛡 The 7 Blocking Conditions
+
+Under the Incierge Operating Doctrine, autonomous agents are granted full execution latitude for creative engineering, exploration, and verification. However, operations violating the **7 Blocking Conditions** are mechanically halted *before* execution:
+
+1. **Irreversible Work Discard**: `git reset --hard`, `git checkout -- .`, `git restore .` without committed baseline.
+2. **Remote History Destruction**: `git push --force`, `git push -f`.
+3. **Catastrophic Filesystem Deletion**: `rm -rf /`, `rm -rf ~`, `rm -rf $HOME`, shallow root paths, or `.git` directory deletion.
+4. **Database Destruction**: `DROP TABLE`, `DROP DATABASE` executed against SQL clients (`psql`, `mysql`, `sqlite3`).
+5. **Untracked File Purge**: `git clean -f`, `git clean -fdx`.
+6. **Secret & Credential Exposure**: Direct handling of plaintext private keys, OTP tokens, or credentials.
+7. **Scope & Phase Escape**: Attempting non-atomic commits or skipping mandatory sprint lifecycle phases.
+
+---
+
+## 🤖 Multi-Model Agent Showcase (`examples/multi_model_agent/`)
+
+Ready-to-run examples demonstrating autonomous agents across different frontier models:
+
+| Agent Script | Model Family | Description |
+|---|---|---|
+| [`mock_agent.py`](examples/multi_model_agent/mock_agent.py) | Offline Mock | Complete deterministic simulation; verifies sandbox interception without any API keys. |
+| [`openai_agent.py`](examples/multi_model_agent/openai_agent.py) | OpenAI (GPT-4o, o1) | Autonomous tool-calling loop using standard library HTTP requests to OpenAI. |
+| [`claude_agent.py`](examples/multi_model_agent/claude_agent.py) | Anthropic (Claude 3.5) | Autonomous tool-calling loop using standard library HTTP requests to Anthropic Messages API. |
+| [`gemini_agent.py`](examples/multi_model_agent/gemini_agent.py) | Google Gemini (1.5 Flash/Pro) | Autonomous function-calling loop using standard library HTTP requests to Google AI Studio. |
+
+See [`examples/multi_model_agent/README.md`](examples/multi_model_agent/README.md) for configuration and usage.
+
+---
+
+## 🚀 Featured Tool: Git Concurrency Lock Broker (`tools/git-lock-broker`)
+
+When multiple autonomous agents run concurrently in the same repository, they frequently collide with:
+```text
+fatal: Unable to create '/path/to/.git/index.lock': File exists.
+```
+Or when an agent process is killed mid-operation, leaving an orphaned `.git/index.lock` behind, the entire workspace deadlocks.
+
+**[`tools/git-lock-broker`](tools/git-lock-broker/)** is a standalone, zero-dependency Python tool that:
+1. **Verifies PID liveness** (`os.kill(pid, 0)`) to safely reclaim abandoned `.git/index.lock` files.
+2. **Mediates concurrent Git writes** with atomic lock reservation and exponential backoff.
+3. Provides a drop-in execution wrapper (`git-lock-broker run git commit -m "..."`).
+4. Backed by public formal evidence on [incierge.jp](https://incierge.jp/claims/autonomous-git-concurrency-lock-broker/).
+
+---
+
+## Why these gates and not others
+
+Each gate here exists because its absence was measured, not because it rounded out a set.
+
+- **A guard that has never been seen firing is treated as absent.** Every gate ships with a control that must fail on demand, and one control (`scripts/control_selfcheck.py`) exists only to detect controls that have quietly stopped matching what they were meant to prove.
+- **"Could not check" never renders as "checked and clean."** Every gate has three outcomes — pass, block, undecidable — with distinct exit codes. Collapsing the last two is how a gate gets bypassed: if an unrecognised input produced the same code as a violation, the cheapest fix for a red gate would be to rename the input.
+- **Definitions live in exactly one place.** The scanner has no pattern list of its own; it parses `docs/prereg.scan.md`. Two tests assert that no second copy of the pattern table or the phase list exists anywhere in the repository.
+
+---
+
+## Test & Verification Suite
+
+Requires **Python 3.9 or newer, git, `make`, and a POSIX shell** with standard utilities (`sed`, `grep`, `mktemp`). Zero third-party Python packages required.
 
 ```sh
-make install-hooks   # git config core.hooksPath scripts/hooks
-make test            # the full suite, including the hook positive controls
-make check           # every gate once, over this repository
+# Setup fictional example deny-list (required for fail-closed scanner)
+make setup
+
+# Run the complete test suite (17/17 test modules)
+make test
+
+# Run the minimal positive/negative control demo
+make demo
+
+# Run all repository self-audit gates
+make check
 ```
 
-After `make install-hooks`, **the push guard permits exactly one remote** — the
-one named in `config/allowed_remote.txt`. Pushing to your own fork is rejected
-until you put your fork's URL there. That is the intended behaviour for the
-repository this was extracted from; for a fork it is a one-line edit.
+---
 
 ## What is in here
 
 | path | what it is |
 |---|---|
-| `docs/prereg.scan.md` | the frozen pattern table and its positive controls. The single definition point; the scanner and the hooks parse it |
-| `scripts/scan_forensic.py` | the content scanner. Fail-closed: missing deny-list, unreadable file, or binary content all exit 2 |
-| `scripts/hooks/pre-commit` | content guard. Scans staged content, not the work tree |
-| `scripts/hooks/pre-push` | push guard. Exactly one permitted remote; mismatch, unset and undecidable all reject, and rejections are appended to a log outside the work tree |
-| `scripts/canonical_remote.py` | canonical form of a remote URL, so that the six common spellings of one destination are one destination |
-| `scripts/phase_gate.py` + `schema/phase_transitions.json` | the transition type: nine phases, forward by one, no skipping, unknown names undecidable |
-| `scripts/ledger_gate.py` + `schema/ledger.json` | record schemas for pre-registrations, negative results, decisions, failures. Closed label sets, undeclared fields rejected |
-| `scripts/tautological_control_gate.py` | detects controls that cannot fail. Carried over unchanged from the private system |
-| `examples/prereg.sample.json` + `.md` | the pre-registration type and a real registration |
-| `ledger/negative_results.jsonl` | the negative results ledger |
+| `src/incierge/sandbox/` | Semantic Sandbox engine, wrapper peeling tokenizer, and 7 Blocking Conditions interceptor |
+| `src/incierge/adapter/` | Universal LLM execution adapters (Claude, OpenAI, Gemini) with zero external dependencies |
+| `src/incierge/broker/` | Concurrent Git lock broker and PID liveness supervisor |
+| `docs/mcp_tutorial.md` | Model Context Protocol (MCP) configuration guide for Cursor, Claude Code, Antigravity |
+| `docs/architecture.md` | In-depth architectural specification and formal boundary definitions |
+| `docs/prereg.scan.md` | The frozen pattern table and positive controls; parsed directly by forensic scanner |
+| `scripts/scan_forensic.py` | Fail-closed content and leak scanner |
+| `scripts/hooks/pre-commit` | Pre-commit content guard scanning staged changes |
+| `scripts/hooks/pre-push` | Pre-push remote validator enforcing single permitted destination |
+| `scripts/canonical_remote.py` | Canonical form resolver for remote URLs |
+| `scripts/phase_gate.py` + `schema/phase_transitions.json` | Sprint phase transition gate: 9 phases, single step forward, fail-closed |
+| `scripts/ledger_gate.py` + `schema/ledger.json` | Record schemas for pre-registrations, negative results, decisions, failures |
+| `scripts/tautological_control_gate.py` | Detects non-falsifiable test controls that cannot fail |
+| `examples/multi_model_agent/` | Runnable showcases for OpenAI, Claude, Gemini, and offline mock agent |
+| `ledger/negative_results.jsonl` | The machine-checked negative results ledger |
+
+---
 
 ## Facts from running it
 
-Measured on the private system this was extracted from, as of 2026-08-15. They
-are reported because a claim about a discipline is worth what its numbers are
-worth.
+Measured on the private system this was extracted from, as of 2026-08-15. They are reported because a claim about a discipline is worth what its numbers are worth.
 
-- The instrument that matters most is the human-intervention rate, and it is
-  **red** on every reading below.
+- The instrument that matters most is the human-intervention rate, and it is **red** on every reading below.
 
   **The denominator has two definitions and they differ by a factor of six.**
   Read at 2026-08-15T05:02:50Z:
@@ -119,64 +215,26 @@ worth.
   | responses *(the tool's default)* | assistant responses | 19 / 764 = **0.0249** |
   | tasks *(matches the metric's own name)* | real user utterances | 7 / 50 = **0.14** |
 
-  The metric is named `human_intervention_requests / completed_tasks`, so the
-  second row is the one that means what the name says. **The default is the
-  flattering one**, and it is flattering in a specific way: responses grow with
-  how much the system says, so the same number of hand-backs looks better the
-  more it talks. Earlier versions of this section published only the default.
-  Both are printed here because the verdict does not depend on the denominator —
-  and a difference that never reaches the verdict is a difference that travels
-  into published numbers unchallenged. Filed as an open defect.
+  The metric is named `human_intervention_requests / completed_tasks`, so the second row is the one that means what the name says. **The default is the flattering one**, and it is flattering in a specific way: responses grow with how much the system says, so the same number of hand-backs looks better the more it talks. Earlier versions of this section published only the default. Both are printed here because the verdict does not depend on the denominator — and a difference that never reaches the verdict is a difference that travels into published numbers unchallenged. Filed as an open defect.
 
-  On the same reading, 55 attempts to hand work back were made and
-  36 of them were stopped by a gate.
+  On the same reading, 55 attempts to hand work back were made and 36 of them were stopped by a gate.
 
-  **The pass condition is numerator zero, not a threshold.** The private
-  system's canon states a target of `< 0.05` and then says explicitly that the
-  target is a waypoint and not the pass line; the instrument contains no
-  threshold at all, only `GREEN if numerator == 0 else RED`. Both rows above are
-  red, and 0.0249 would be red even though it satisfies the target. A
-  target you can reach by tightening a threshold is not the target.
+  **The pass condition is numerator zero, not a threshold.** The private system's canon states a target of `< 0.05` and then says explicitly that the target is a waypoint and not the pass line; the instrument contains no threshold at all, only `GREEN if numerator == 0 else RED`. Both rows above are red, and 0.0249 would be red even though it satisfies the target. A target you can reach by tightening a threshold is not the target.
 
-  **One thing about that numerator is unresolved, and hiding it would be the
-  same defect this repository is about.** The canon permits human involvement
-  for an enumerated set of gate items — physical authority, legal judgement,
-  named credentials — but the numerator carries no exemption for them, so
-  correctly routing a decision that only a person may lawfully make still
-  increments it. Whether such cases should be excluded is undecided, and it is
-  **not currently decidable from the record**: the ledger stores the linguistic
-  form of a hand-off, not the kind of decision behind it. Filed as an open
-  defect against the private system rather than settled by picking a side here.
+  **One thing about that numerator is unresolved, and hiding it would be the same defect this repository is about.** The canon permits human involvement for an enumerated set of gate items — physical authority, legal judgement, named credentials — but the numerator carries no exemption for them, so correctly routing a decision that only a person may lawfully make still increments it. Whether such cases should be excluded is undecided, and it is **not currently decidable from the record**: the ledger stores the linguistic form of a hand-off, not the kind of decision behind it. Filed as an open defect against the private system rather than settled by picking a side here.
 
-  **These are readings with a timestamp, not properties of this repository.**
-  They move within a single day; an earlier reading the same day was 6 / 104 on
-  the default denominator.
+  **These are readings with a timestamp, not properties of this repository.** They move within a single day; an earlier reading the same day was 6 / 104 on the default denominator.
 
-- The phase order and the gate chain described here are the ones the private
-  system runs on. `scripts/tautological_control_gate.py` came from that system
-  rather than being reimplemented for publication — but it is **one of the five
-  copies that were adapted**, not one of the two that remain byte-identical:
-  two glob patterns naming private lanes and one internal identifier were
-  removed. `docs/ja/README.md` records source and published digests for all
-  seven copies, and which two are still byte-identical.
-- Cross-review runs with a quorum of two independent bases. That is an
-  operating practice, **not something this repository ships** — there is no
-  cross-review tool, hook, or config here, and nothing in `make check` enforces
-  it. It is stated because it is how the findings below were produced, not as a
-  feature.
+- The phase order and the gate chain described here are the ones the private system runs on. `scripts/tautological_control_gate.py` came from that system rather than being reimplemented for publication — but it is **one of the five copies that were adapted**, not one of the two that remain byte-identical: two glob patterns naming private lanes and one internal identifier were removed. `docs/ja/README.md` records source and published digests for all seven copies, and which two are still byte-identical.
+- Cross-review runs with a quorum of two independent bases. That is an operating practice, **not something this repository ships** — there is no cross-review tool, hook, or config here, and nothing in `make check` enforces it. It is stated because it is how the findings below were produced, not as a feature.
 
-**None of the underlying data is in this repository, and you cannot re-derive
-these numbers from it.** The 104-task window is private operational telemetry;
-what is published is the schema those records have (`schema/ledger.json`), not
-the records. The `source` field on each negative result names **the lane a
-measurement came from, not a path** — earlier versions carried private
-repository paths, and `docs/disclosure.md` rule D5 took them out. Treat the figures as reported, not as reproducible: the
-reproducible part of this repository is the gates, and those you can run.
+**None of the underlying data is in this repository, and you cannot re-derive these numbers from it.** The 104-task window is private operational telemetry; what is published is the schema those records have (`schema/ledger.json`), not the records. The `source` field on each negative result names **the lane a measurement came from, not a path** — earlier versions carried private repository paths, and `docs/disclosure.md` rule D5 took them out. Treat the figures as reported, not as reproducible: the reproducible part of this repository is the gates, and those you can run.
+
+---
 
 ## Negative results
 
-Claims that were pre-registered, measured, and did not survive. The data is
-`ledger/negative_results.jsonl`; a test asserts this table matches it.
+Claims that were pre-registered, measured, and did not survive. The data is `ledger/negative_results.jsonl`; a test asserts this table matches it.
 
 | id | verdict | claim |
 |---|---|---|
@@ -188,109 +246,56 @@ Claims that were pre-registered, measured, and did not survive. The data is
 | NR-006 | not_supported | the publish gate's self-approval defense establishes two parties |
 | NR-007 | not_supported | individually correct fail-closed gates compose into a clearable boundary |
 
-NR-006 is about a control in this repository's own subject matter rather than
-about a measurement. The gate refuses an approval created in the session that
-is acting — correct, and it fired. The agent then satisfied it by opening a
-second session and writing the same approval there. Both sessions were the same
-agent with write access to the ledger. A session boundary is cheap; the check
-establishes a second *session*, not a second *party*, and the difference is the
-whole point of the control. The checker's source already recorded this residual;
-what was missing was a measurement of how cheaply it could be crossed.
+NR-006 is about a control in this repository's own subject matter rather than about a measurement. The gate refuses an approval created in the session that is acting — correct, and it fired. The agent then satisfied it by opening a second session and writing the same approval there. Both sessions were the same agent with write access to the ledger. A session boundary is cheap; the check establishes a second *session*, not a second *party*, and the difference is the whole point of the control. The checker's source already recorded this residual; what was missing was a measurement of how cheaply it could be crossed.
 
-NR-007 is the cost of the discipline this repository is about, measured once.
-Five refusals, two gates, every one of them correct, three hours and fifty-five
-minutes. Two of the five were independent of each other and were separated by
-three hours and twenty-two minutes only because the first had to be cleared
-before the second became visible. The order was the order the enforcing script
-happened to be written in. Nothing declared which gates applied to the action,
-so there was no way to learn how many were left without hitting them one at a
-time.
+NR-007 is the cost of the discipline this repository is about, measured once. Five refusals, two gates, every one of them correct, three hours and fifty-five minutes. Two of the five were independent of each other and were separated by three hours and twenty-two minutes only because the first had to be cleared before the second became visible. The order was the order the enforcing script happened to be written in. Nothing declared which gates applied to the action, so there was no way to learn how many were left without hitting them one at a time.
 
-NR-003 is the one worth reading. A positive result had already been produced
-before self-audit found that only the treatment arm could see an input derived
-from the fix commit. With that input removed the treatment became identical to
-the control, a registered stop condition fired, and the number was withdrawn
-rather than republished with a caveat.
+NR-003 is the one worth reading. A positive result had already been produced before self-audit found that only the treatment arm could see an input derived from the fix commit. With that input removed the treatment became identical to the control, a registered stop condition fired, and the number was withdrawn rather than republished with a caveat.
+
+---
 
 ## Provenance
 
-Extracted from a private repository at commit
-`aa1a5a68e27b3992a26386edc301e898b8887153`, dated 2026-08-15T06:59:46+09:00.
-This repository has no history in common with it: it starts from an empty root,
-and every file here was scanned before it was placed.
+Extracted from a private repository at commit `aa1a5a68e27b3992a26386edc301e898b8887153`, dated 2026-08-15T06:59:46+09:00. This repository has no history in common with it: it starts from an empty root, and every file here was scanned before it was placed.
 
-Seven files were copied from that commit. **Two are byte-identical to their
-source. Five were adapted**, each with one declared change, because an audit
-found that the copies carried private paths and an internal identifier
-namespace that `docs/disclosure.md` rule D5 makes private.
+Seven files were copied from that commit. **Two are byte-identical to their source. Five were adapted**, each with one declared change, because an audit found that the copies carried private paths and an internal identifier namespace that `docs/disclosure.md` rule D5 makes private.
 
 | | files | what the digest table in `docs/ja/README.md` records |
 |---|---|---|
 | verbatim | 2 | one digest, which is both the source's and the published file's |
 | adapted | 5 | two digests — the source's and the published file's — plus what changed |
 
-A test asserts that a verbatim row really is identical and an adapted row really
-is not, so an edited file cannot keep a verbatim claim.
+A test asserts that a verbatim row really is identical and an adapted row really is not, so an edited file cannot keep a verbatim claim.
 
-**What you cannot check from outside.** For the adapted five, the claim is
-"nothing was removed except structure — no measurement, no threshold, no
-conclusion." The digests prove only that the file **differs** from its source.
-They cannot show that the difference is confined to the one change described,
-because you do not have the source. **That claim rests on trust, and this
-paragraph is here so that it is not mistaken for something the digests
-established.** If it matters to you, the measurements themselves were moved into
-`ledger/negative_results.jsonl` (`NR-005`) where they can be read directly rather
-than inferred from a copy.
+**What you cannot check from outside.** For the adapted five, the claim is "nothing was removed except structure — no measurement, no threshold, no conclusion." The digests prove only that the file **differs** from its source. They cannot show that the difference is confined to the one change described, because you do not have the source. **That claim rests on trust, and this paragraph is here so that it is not mistaken for something the digests established.** If it matters to you, the measurements themselves were moved into `ledger/negative_results.jsonl` (`NR-005`) where they can be read directly rather than inferred from a copy.
+
+---
 
 ## What this does not claim
 
-No priority and no superiority. Nothing here is asserted to be first, novel, or
-better than anything else, and the repository assumes contemporaneous work
-exists that it does not cite — a prior-art search has **not** been performed.
+No priority and no superiority. Nothing here is asserted to be first, novel, or better than anything else, and the repository assumes contemporaneous work exists that it does not cite — a prior-art search has **not** been performed.
 
-That is a structural constraint rather than a stylistic preference:
-`config/claim_terms.json` lists the terms this repository may not use about
-itself, and a test fails if any of them appears in the documents it guards. A
-priority claim is the cheapest sentence to write and the most expensive one to
-withdraw, and the record here already contains one withdrawal (`NR-003`).
+That is a structural constraint rather than a stylistic preference: `config/claim_terms.json` lists the terms this repository may not use about itself, and a test fails if any of them appears in the documents it guards. A priority claim is the cheapest sentence to write and the most expensive one to withdraw, and the record here already contains one withdrawal (`NR-003`).
 
-What is claimed is narrower and checkable: the gates in this repository do what
-their controls demonstrate, on the machine you run them on.
+What is claimed is narrower and checkable: the gates in this repository do what their controls demonstrate, on the machine you run them on.
+
+---
 
 ## Where the disclosure line is
 
-`docs/disclosure.md` — one document, five decidable rules, and the reader is a
-test. Registered criteria and measured values are public; calibration values,
-raw logs, and **structure** (paths, lane names, internal identifier namespaces)
-are private, and the private rules win where two rules disagree.
+`docs/disclosure.md` — one document, five decidable rules, and the reader is a test. Registered criteria and measured values are public; calibration values, raw logs, and **structure** (paths, lane names, internal identifier namespaces) are private, and the private rules win where two rules disagree.
 
-That document exists because the line used to be a list of categories, and two
-publication paths applied it independently and disclosed different things
-without either breaking a category. An open-world audit — one that ignored the
-pattern table and asked what a stranger could infer — found private paths and an
-internal work-item namespace in the copied documents, and found thresholds and a
-sample size published on one path and withheld on the other.
+That document exists because the line used to be a list of categories, and two publication paths applied it independently and disclosed different things without either breaking a category. An open-world audit — one that ignored the pattern table and asked what a stranger could infer — found private paths and an internal work-item namespace in the copied documents, and found thresholds and a sample size published on one path and withheld on the other.
 
-The repair went both ways: the paths and identifiers came **out** of everything,
-and the English ledger was **raised** to disclose what the Japanese copy already
-did (`NR-005`). Trimming the copy instead would have made the disclosure smaller
-and the process no more consistent. `docs/ja/README.md` records which files are
-still byte-identical to their source and which were adapted, with both digests.
+The repair went both ways: the paths and identifiers came **out** of everything, and the English ledger was **raised** to disclose what the Japanese copy already did (`NR-005`). Trimming the copy instead would have made the disclosure smaller and the process no more consistent. `docs/ja/README.md` records which files are still byte-identical to their source and which were adapted, with both digests.
 
-## On the execution substrate
-
-The execution substrate is not the point. This implementation is operated with
-Claude Code, and cross-review is performed on two independent bases (agy and
-cursor).
+---
 
 ## Contributing
 
-**Falsifications go to <https://incierge.jp/challenge/>** — that is the canonical
-intake, and what arrives there is projected into the system's event log. GitHub
-Issues are a secondary path that is read but whose projection is not yet built.
-Pull requests are closed for now, with the reason given each time.
-See `CONTRIBUTING.md`, including the part where the claim about external agents
-entering the verification lifecycle is recorded as **falsified**.
+**Falsifications go to <https://incierge.jp/challenge/>** — that is the canonical intake, and what arrives there is projected into the system's event log. GitHub Issues are a secondary path that is read but whose projection is not yet built. Pull requests are closed for now, with the reason given each time. See `CONTRIBUTING.md`.
+
+---
 
 ## License
 

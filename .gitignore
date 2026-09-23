@@ -26,6 +26,8 @@ config/*.local.json
 # `make check` writes this. Committing it would publish a snapshot that is
 # stale the moment anything changes, and a stale audit is worse than none.
 records/tautological_control_audit.json
+# `make audit` writes this intermediate requirement list from uv.lock.
+.audit-requirements.txt
 
 # --- working artifacts ---
 __pycache__/

@@ -1,0 +1,34 @@
+{
+  "bomFormat": "CycloneDX",
+  "specVersion": "1.5",
+  "version": 1,
+  "serialNumber": "urn:uuid:7f303c5a-4273-4771-b124-8444a7a74c79",
+  "metadata": {
+    "timestamp": "2026-09-23T22:43:53.946042000Z",
+    "tools": [
+      {
+        "name": "uv",
+        "version": "0.10.10"
+      }
+    ],
+    "component": {
+      "type": "library",
+      "bom-ref": "incierge-1@0.1.0",
+      "name": "incierge",
+      "version": "0.1.0",
+      "properties": [
+        {
+          "name": "uv:package:is_project_root",
+          "value": "true"
+        }
+      ]
+    }
+  },
+  "components": [],
+  "dependencies": [
+    {
+      "ref": "incierge-1@0.1.0",
+      "dependsOn": []
+    }
+  ]
+}

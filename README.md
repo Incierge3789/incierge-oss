@@ -123,7 +123,7 @@ Conditions 6 and 7 are not command-level checks and the sandbox does not evaluat
 6. **Secret & Credential Exposure**: checked at commit time by `scripts/scan_forensic.py`.
 7. **Scope & Phase Escape**: phase skipping is rejected by `scripts/phase_gate.py`.
 
-**Limits of the command sandbox.** It is a lexical check, not an isolation boundary. It does not see inside script files (`bash deploy.sh`), interpreter one-liners (`python -c ...`), or commands assembled at run time from variables, and `git checkout -- .` / `git restore .` are not in its rules. Use it to stop common destructive commands issued by an agent, together with OS-level controls (permissions, containers, backups) — not instead of them.
+**Limits of the command sandbox.** It is a lexical check, not an isolation boundary. It does not see inside script files (`bash deploy.sh`), interpreter one-liners (`python -c ...`), or commands assembled at run time from variables, and `git checkout -- .` / `git restore .` are not in its rules. Use it to stop common destructive commands issued by an agent, together with OS-level controls (permissions, containers, backups) — not instead of them. The threat model, the pre-release assessment and the dependency audit are in [`docs/security/`](docs/security/).
 
 ---
 

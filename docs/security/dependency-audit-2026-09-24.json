@@ -1,0 +1,22 @@
+{
+  "schema": "incierge.dependency_audit.v1",
+  "project": "incierge",
+  "version": "0.1.0",
+  "generated_at": "2026-09-23T22:19:27Z",
+  "scope": "runtime dependencies resolved in uv.lock (uv export --no-emit-project)",
+  "commands": [
+    "uv export --format requirements.txt --no-emit-project --no-hashes -o .audit-requirements.txt",
+    "pip-audit -r .audit-requirements.txt --format json --disable-pip --no-deps"
+  ],
+  "tools": {
+    "uv": "uv 0.10.10 (Homebrew 2026-03-13)",
+    "pip-audit": "pip-audit 2.10.1"
+  },
+  "exit_code": 0,
+  "runtime_dependency_count": 0,
+  "vulnerability_count": 0,
+  "result": {
+    "dependencies": [],
+    "fixes": []
+  }
+}

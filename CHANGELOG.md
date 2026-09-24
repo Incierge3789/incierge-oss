@@ -36,9 +36,11 @@ running AI coding agents under explicit, machine-checked boundaries.
 
 ### Security
 - The Gemini adapter sends the API key in the `x-goog-api-key` header, never in the URL.
-- The git lock broker never reclaims a lock taken by a live broker client. A lock that git
-  created itself carries no broker metadata and can still be reclaimed after the age limit
-  (see Known limitations).
+- The git lock broker never reclaims a lock taken by a live broker client. A lock with no
+  known holder (for example one git itself created) is reclaimed only when it is older than
+  the stale threshold and no git process is running; if that cannot be determined, it is kept.
+- `incierge sandbox run -- "<cmd>"` judges the command itself (it used to read `run` as part
+  of the command and allow anything).
 - The command sandbox fails closed when text that executes appears together with a
   destructive operation and exact parsing is not possible.
 
@@ -54,8 +56,7 @@ running AI coding agents under explicit, machine-checked boundaries.
 - Open findings from the pre-release security audit, to be fixed before this version is
   published: command forms the sandbox does not catch yet (brace groups, function bodies,
   `!`, backslash line continuations, SQL piped or here-doc'd into a database client, path
-  spellings such as `.git/`, `.git/*`, `${HOME}/`); the broker reclaiming a lock git created
-  itself; `incierge sandbox run -- "<cmd>"` evaluating `run` as part of the command. See
+  spellings such as `.git/`, `.git/*`, `${HOME}/`). See
   [`docs/security/assessment-v0.1.0.md`](docs/security/assessment-v0.1.0.md).
 
 [0.1.0]: https://github.com/Incierge3789/incierge-oss/releases/tag/v0.1.0

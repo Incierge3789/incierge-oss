@@ -50,14 +50,14 @@ was found when GitHub rejected the workflow after the push.
 
 ## Second pass: comprehensive audit (open)
 
-A second, comprehensive audit ran every finding against the code and reproduced these,
-which block publishing this version until they are fixed:
+A second, comprehensive audit ran every finding against the code and reproduced these.
+The rows not marked fixed block publishing this version:
 
 | Area | Finding |
 |---|---|
-| CLI | `incierge sandbox run -- "<cmd>"` (the form in the README) evaluates `run <cmd>`, so any command is allowed |
+| CLI | `incierge sandbox run -- "<cmd>"` (the form in the README) evaluated `run <cmd>`, so any command was allowed — **fixed** (tests/test_cli_sandbox_forms.py) |
 | Docs | an earlier draft said the adapters intercept every tool call; they do not (the tool executor does) — corrected |
-| Lock broker | a lock git created itself has no broker metadata and can be reclaimed after the age limit while git is still writing |
+| Lock broker | a lock git created itself has no broker metadata and could be reclaimed while git was still writing — **fixed** in all three copies (tests/test_broker_unknown_holder.py) |
 | Sandbox | brace groups, function bodies and `!` are not unwrapped |
 | Sandbox | backslash line continuations can split a flag across lines |
 | Sandbox | SQL piped or here-doc'd into a database client is not checked |

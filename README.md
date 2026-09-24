@@ -8,7 +8,7 @@
 
 **Zero-Dependency Autonomous Multi-Agent Governance & Safety OS.**
 
-Machine-enforced discipline for autonomous software development workflows running without human supervision (`ask_giri=false`):
+Machine-enforced discipline for autonomous software development workflows running without human supervision (`ask_human=false`):
 - **7 Blocking Conditions**: Preemptively intercepts irreversible work destruction (`git reset --hard`, `rm -rf /`, `git push --force`, `DROP TABLE`).
 - **Semantic Sandbox Engine**: a lexical shell-command risk interceptor (not an isolation boundary; see the limits below).
 - **Universal Model Adapters**: Direct HTTP inference across Anthropic Claude, OpenAI, and Google Gemini using strictly Python standard library (`urllib.request`).

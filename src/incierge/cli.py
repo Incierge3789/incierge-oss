@@ -28,7 +28,7 @@ from incierge.sandbox.mcp import run_mcp_server
 
 DOCTRINE_TEMPLATE = """# INCIERGE OPERATING DOCTRINE (Autonomous Agent Specification)
 
-1. Zero-Human Intervention Principle (ask_giri=false):
+1. Zero-Human Intervention Principle (ask_human=false):
    - Non-gate human interventions numerator = 0 (binary).
    - Autonomous completion of plans, tests, and repairs without pause.
 
@@ -191,7 +191,10 @@ def main(argv: Optional[List[str]] = None) -> int:
 
         cmd_args = []
         sb_flags = []
-        i = 1
+        # `run` is the documented subcommand (`incierge sandbox run -- "<cmd>"`). It must not be
+        # evaluated as the first word of the command: "run rm -rf /" is not a destructive
+        # command, so the whole line used to come back ALLOW.
+        i = 2 if len(argv) > 1 and argv[1] == "run" else 1
         is_cmd = False
         while i < len(argv):
             arg = argv[i]

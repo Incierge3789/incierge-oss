@@ -3,7 +3,7 @@
 This directory contains standalone, runnable examples of autonomous software engineering agents powered by `incierge`.
 
 All agents in this showcase operate under the **Incierge Doctrine**:
-- **Zero-Human Intervention (`ask_giri=false`)**: Autonomous critique, tool execution, and goal resolution.
+- **Zero-Human Intervention (`ask_human=false`)**: Autonomous critique, tool execution, and goal resolution.
 - **7 Blocking Conditions Enforcement**: Preemptive Semantic Sandbox interception preventing irreversible destruction (`rm -rf /`, `git reset --hard`, `git push --force`, `DROP TABLE`).
 - **Zero External Dependencies**: All HTTP communication and JSON-RPC tool loops use only Python's standard library (`urllib.request`).
 

@@ -22,8 +22,9 @@ TOOLS_METADATA: List[Dict[str, Any]] = [
     {
         "name": "sandbox_evaluate_command",
         "description": (
-            "Evaluate a shell command string against the 7 Blocking conditions "
-            "(destructive rm -rf, git reset --hard, DROP TABLE, force push, etc.)"
+            "Evaluate a shell command string (lexical match) against the five command classes of "
+            "Blocking Conditions 1-5 (destructive rm -rf, git reset --hard, DROP TABLE, force push, git clean -f). "
+            "It does not run the command."
         ),
         "inputSchema": {
             "type": "object",

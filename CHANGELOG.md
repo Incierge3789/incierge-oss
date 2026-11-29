@@ -11,7 +11,10 @@ a minor version may contain breaking changes; they are listed under **Changed** 
 Adds a capacity planner, a review-admission check, a runtime hook chain, a Guard MCP server,
 a desired-state loop and an optional Rust kernel to the v0.1.0 toolkit (sandbox, lock broker,
 adapters, Rule 5 gate), and writes down the Open-Core boundary (`COMMERCIAL_BOUNDARY.md`,
-`CLA.md`, `TRADEMARK.md`). Most of the new checks are lexical or keyword rules, not analysis.
+`CLA.md`, `TRADEMARK.md`). Most of the new checks are lexical or keyword rules, not analysis. The Python package has no
+runtime dependencies; the optional Rust kernel crate depends on `serde`, `serde_json`, `sha2`,
+`hmac` and `hex`. The package is not published on PyPI; install it from the git tag with
+`pip install "git+https://github.com/Incierge3789/incierge-oss@v0.2.0"`.
 
 ### Added
 - `incierge.capacity` (`incierge router status|plan`) — capacity planner across `claude`,
@@ -19,7 +22,9 @@ adapters, Rule 5 gate), and writes down the Open-Core boundary (`COMMERCIAL_BOUN
   concurrency sized from host CPU count and RAM (available RAM is estimated as 65% of total),
   `reset_at_epoch` quota-window arithmetic over a built-in table (no usage metering), vendor-
   diverse Fan-Out slice packing, and cross-family Fan-In reviewer selection. It prints a plan
-  and launches nothing.
+  and launches nothing. The local runners are `muse` and `gemma`; they are included only with
+  `--include-local`, which marks them as available and does not probe any server. The quota
+  table is static: every call assumes zero usage and a window that resets 5 hours from now.
 - `incierge.review` (`incierge review`) — admission check for cross-review rounds (it decides
   whether a launch is allowed; it does not run reviewers): 3-bucket budget (`plan_review`,
   `review`, `other`), minimum timeout (`min_inner_timeout_s=300`), substring-based
@@ -28,8 +33,11 @@ adapters, Rule 5 gate), and writes down the Open-Core boundary (`COMMERCIAL_BOUN
 - `incierge.harness` (`incierge install-hooks`) — runtime hook dispatcher (`strip_venv_env`,
   cross-runner tool-name mapping, a failing `PreToolUse` hook blocks) and an installer that
   writes hook scripts and Guard MCP config for Claude Code, Cursor, Codex, and Antigravity,
-  merging into existing client config files. Generated files contain the absolute interpreter
-  and repository paths of the machine that ran the installer.
+  merging into existing client config files. Hook scripts are wired for Claude Code (SessionStart,
+  PreToolUse on `Bash|Write|Edit`, Stop) and Cursor (`beforeShellExecution` and `stop` only; file
+  edits made through Cursor's edit tools are not seen by the hook). Codex and Antigravity get
+  Guard MCP config only. Generated files contain the absolute interpreter and repository paths
+  of the machine that ran the installer.
 - `incierge.guard` (`incierge guard-mcp` / `incierge-mcp`) — 7-tool Guard MCP JSON-RPC 2.0
   server over a hash-chained `docs/decision_log.jsonl` (tamper-evident, not tamper-proof; the
   server can also record an agent's own approval), a protected-path check that needs a prior
@@ -45,7 +53,8 @@ adapters, Rule 5 gate), and writes down the Open-Core boundary (`COMMERCIAL_BOUN
   native Rust kernel implementing `diff-compute` and `mahoraga-scan` (probes time out after
   15 s, as in the Python engine), used when `INCIERGE_KERNEL_BIN` or a build under `target/`
   or `.incierge/bin/` exists; otherwise the Python engine runs. A same-named binary on `PATH`
-  is deliberately ignored. Token signing is Python only.
+  is deliberately ignored. Token signing is Python only. The crate depends on `serde`,
+  `serde_json`, `sha2`, `hmac` and `hex`.
 - `incierge.adapter.local` (`LocalOpenAIAdapter`) — keyless adapter for local OpenAI-compatible
   servers (`muse`, `gemma`, `local`, `mlx`, `llamacpp`, `ollama`), a `/v1/models` probe, and a
   `check_ram_guard` helper (64 GB default floor). It does not start any server.
@@ -57,6 +66,12 @@ adapters, Rule 5 gate), and writes down the Open-Core boundary (`COMMERCIAL_BOUN
   `check_empty_judgement` or `check_precommit`; import them from `incierge.sandbox.interceptor`,
   `incierge.broker.lock` and `incierge.gate.selfcheck`.
 - Console scripts `incierge-mcp` (Guard MCP) and `incierge-sandbox-mcp` (sandbox MCP) are added.
+- Documentation corrected to match the code: the command sandbox evaluates five command classes
+  (Blocking Conditions 1-5; conditions 6 and 7 are enforced by `scripts/scan_forensic.py` and
+  `scripts/phase_gate.py`); `docs/mcp_tutorial.md` and `docs/ja/MCP_TUTORIAL.md` now list the
+  real tools of the sandbox MCP server (`sandbox_evaluate_command`, `sandbox_intercept_tool`,
+  which evaluate and never execute) and the Guard MCP server; `incierge broker acquire` records
+  the CLI process's own PID and exits, so the lock is immediately reclaimable.
 - `docs/ja/ARCHITECTURE.md` and `docs/ja/ADR-0003-naming.md` described the private system's
   layout rather than this repository; they are replaced by documents about this repository.
   Internal work-item identifiers are removed from comments, docs and test names, so
@@ -65,8 +80,8 @@ adapters, Rule 5 gate), and writes down the Open-Core boundary (`COMMERCIAL_BOUN
 
 ## [0.1.0] - 2026-09-24
 
-First public release of the `incierge` Python package: a zero-dependency toolkit for
-running AI coding agents under explicit, machine-checked boundaries.
+First public release of the `incierge` Python package: a toolkit with zero Python runtime
+dependencies for running AI coding agents under explicit, machine-checked boundaries.
 
 ### Added
 - `incierge.sandbox` — a portable command sandbox. It unwraps command wrappers and blocks

@@ -2,19 +2,19 @@
 
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.9+-brightgreen.svg)](pyproject.toml)
-[![Zero Dependencies](https://img.shields.io/badge/dependencies-0-success.svg)](pyproject.toml)
+[![Python runtime dependencies: 0](https://img.shields.io/badge/python_runtime_deps-0-success.svg)](pyproject.toml)
 [![MCP Ready](https://img.shields.io/badge/MCP-JSON--RPC_2.0-orange.svg)](docs/mcp_tutorial.md)
 [![Self-Check Tests](https://img.shields.io/badge/tests-23%2F23_files_passing-brightgreen.svg)](scripts/run_tests.py)
 
-**A zero-dependency toolkit for governing autonomous coding agents (Open-Core v0.2.0).**
+**A toolkit for governing autonomous coding agents (Open-Core v0.2.0). The Python package has zero runtime dependencies; the optional Rust kernel crate depends on `serde`, `serde_json`, `sha2`, `hmac` and `hex`.**
 
 Machine-checked rules for autonomous software development workflows (`ask_human=false`: the agent is told not to ask for routine confirmation). Most checks are lexical or keyword rules, not semantic analysis; see the limits below. Licensed under **Apache-2.0** (see [`COMMERCIAL_BOUNDARY.md`](COMMERCIAL_BOUNDARY.md) for the Open-Core boundary):
-- **6-Runner Terrain-First Capacity Router (`incierge router`)**: Plans parallel slices and cross-family reviewers across `claude`, `codex`, `cursor`, `agy`, `muse`, and `gemma`. Host RAM is read from the OS but available RAM is estimated as 65% of it, and the per-runner quota windows (`reset_at_epoch`) are a built-in table: nothing meters real usage. It prints a plan; it does not launch anything.
+- **6-Runner Terrain-First Capacity Router (`incierge router`)**: Plans parallel slices and cross-family reviewers across `claude`, `codex`, `cursor`, `agy`, `muse`, and `gemma`. Host RAM is read from the OS but available RAM is estimated as 65% of it, and the per-runner quota windows (`reset_at_epoch`) are a built-in table: nothing meters real usage. It prints a plan; it does not launch anything. The local runners are named `muse` and `gemma` and are left out of the plan unless you pass `--include-local`; that flag only marks them as available, it does not probe any server. The quota table is static: every call assumes zero usage and a window that resets 5 hours from now.
 - **Cross-Review 3-Round Contract (`incierge review`)**: An admission check, not a launcher: given a ledger of earlier review launches it decides whether another is allowed under 3-bucket budgets (`plan_review`, `review`, `other`), a minimum timeout, and Round 3 pair catch-up. Handshake and timeout failures are recognised by substring match and do not consume a round.
-- **Runtime Hook Chain (`incierge install-hooks`)**: Writes hook scripts and Guard MCP config for **Claude Code**, **Cursor**, **Codex**, and **Antigravity**, merging into existing client config files. The generated files contain the absolute paths of the Python interpreter and repository on the machine that ran the command. The hook dispatcher (`strip_venv_env`, tool-name mapping across runners) treats a failing `PreToolUse` hook as a block.
+- **Runtime Hook Chain (`incierge install-hooks`)**: Writes hook scripts under `.incierge/hooks/` and wires them into **Claude Code** (SessionStart, PreToolUse on `Bash|Write|Edit`, Stop) and **Cursor** (`beforeShellExecution` and `stop` only; file edits made through Cursor's edit tools are not seen by the hook). **Codex** and **Antigravity** get Guard MCP config only, no hooks. Existing client config files are merged, not replaced. The generated files contain the absolute paths of the Python interpreter and repository on the machine that ran the command. The hook dispatcher (`strip_venv_env`, tool-name mapping across runners) treats a failing `PreToolUse` hook as a block.
 - **7-Tool Guard MCP Server (`incierge guard-mcp`)**: A hash-chained `docs/decision_log.jsonl`, a protected-path check that requires a prior logged decision before editing files such as `policy/*` or `LICENSE`, and a pattern-based check for needless confirmation questions, over stdio JSON-RPC 2.0. The log is tamper-evident, not tamper-proof: the same server lets an agent record its own approval, so it is a tripwire and an audit trail, not an authority.
 - **Desired-State Loop & Mahoraga Defect Scan (`incierge loop` / `crates/incierge-kernel`)**: `diff-compute` runs each condition's probe command, HMAC-signed `scout` (read-only) / `build` slice tokens, recurring-defect promotion from an observations ledger, and `verify-class` (a detector must fail on the injected defect and pass on a clean state). `post_merge_gate` (run a check, `git revert` HEAD on failure) is a library function, not a CLI command. The optional Rust kernel implements `diff-compute` and `mahoraga-scan` only; everything else, including token signing, is Python. Without a built kernel the Python engine is used.
-- **7 Blocking Conditions & Semantic Sandbox**: Blocks, by lexical command matching (see the limits below), irreversible work destruction (`git reset --hard`, `rm -rf /`, `git push --force`, `DROP TABLE`).
+- **Command Sandbox (Blocking Conditions 1-5)**: The sandbox evaluates five command classes by lexical command matching (see the limits below): `git reset --hard`, force pushes, catastrophic `rm -rf`, `DROP TABLE` / `DROP DATABASE` through SQL clients, and `git clean -f`. Conditions 6 and 7 of the doctrine are enforced by separate repo scripts, not by the sandbox (see below).
 - **Universal Model Adapters & Git Lock Broker**: Direct stdlib HTTP inference (`Claude`, `OpenAI`, `Gemini`, local `MLX`/`llama.cpp`) and PID-verified `.git/index.lock` arbitration.
 
 ---
@@ -22,11 +22,11 @@ Machine-checked rules for autonomous software development workflows (`ask_human=
 ## ⚡ 5-Minute Quickstart
 
 ### 1. Installation
-Install `incierge` directly via pip or clone the repository (requires Python 3.9+ and git):
+Install `incierge` from the git tag, or clone the repository (requires Python 3.9+ and git). It is not published on PyPI:
 
 ```bash
-pip install incierge
-# or clone locally:
+pip install "git+https://github.com/Incierge3789/incierge-oss@v0.2.0"
+# not on PyPI. Or clone locally:
 git clone https://github.com/Incierge3789/incierge-oss.git
 cd incierge-oss
 ```
@@ -60,10 +60,11 @@ incierge sandbox run -- "git reset --hard HEAD~1"
 ```
 
 ### 4. Connect to Cursor / Claude / IDE via MCP
-Launch the standard library MCP server in stdio mode:
+Launch the standard library sandbox MCP server in stdio mode (tools: `sandbox_evaluate_command`, `sandbox_intercept_tool`; it evaluates commands and never runs them):
 ```bash
-incierge sandbox mcp
+incierge sandbox mcp        # or: incierge-sandbox-mcp
 ```
+The 7-tool Guard MCP server is a separate server: `incierge guard-mcp --repo .` (or `incierge-mcp`).
 See the complete [MCP Integration Tutorial](docs/mcp_tutorial.md) for ready-to-use configuration snippets.
 
 ---
@@ -89,7 +90,7 @@ See the complete [MCP Integration Tutorial](docs/mcp_tutorial.md) for ready-to-u
                      │   Incierge Semantic Sandbox           │
                      │   - Lexical Command Check             │
                      │   - Command Peeler & Tokenizer        │
-                     │   - 7 Blocking Conditions Gate        │
+                     │   - Blocking Conditions 1-5 Gate      │
                      └──────────┬─────────────────┬──────────┘
                                 │                 │
                        [Violation Detected]       │ [Approved]
@@ -106,6 +107,8 @@ Detailed architecture documentation is available in [docs/architecture.md](docs/
 ---
 
 ## 🛡 The 7 Blocking Conditions
+
+The doctrine lists seven conditions. **`incierge.sandbox` evaluates five command classes (conditions 1-5).** Conditions 6 and 7 are enforced by separate repo scripts (`scripts/scan_forensic.py` and `scripts/phase_gate.py`), not by `incierge sandbox run`, the sandbox MCP server or the hook runner. (The doctrine template that `incierge init` writes words its seven conditions differently and lists destructive operations as a single condition; the sandbox implements only the five destructive command classes below.)
 
 Under the Incierge Operating Doctrine, autonomous agents are granted full execution latitude for creative engineering, exploration, and verification. Operations in the **7 Blocking Conditions** are stopped — but not all by the same mechanism, and the list below says which one does what.
 
@@ -155,6 +158,8 @@ Or when an agent process is killed mid-operation, leaving an orphaned `.git/inde
 1. **Verifies PID liveness** (`os.kill(pid, 0)`) to safely reclaim abandoned `.git/index.lock` files.
 2. **Mediates concurrent Git writes** with atomic lock reservation and exponential backoff.
 3. Provides a drop-in execution wrapper (`git-lock-broker run git commit -m "..."`).
+
+The bundled `incierge broker` command is narrower: `status` reports the lock and holder PID, and `break-stale` reclaims a stale lock. `incierge broker acquire` records the CLI process's own PID and then exits, so the lock it creates is immediately reclaimable; for real mutual exclusion use the Python API or the wrapper inside the process that runs git.
 4. Backed by public formal evidence on [incierge.jp](https://incierge.jp/claims/autonomous-git-concurrency-lock-broker/).
 
 ---
@@ -198,8 +203,8 @@ make check
 | `src/incierge/harness/` | Runtime hook chain dispatcher, hook runner, and 4-client hook/MCP installer |
 | `src/incierge/guard/` | 7-tool Guard MCP JSON-RPC 2.0 server and hash-chained `decision_log.jsonl` log |
 | `src/incierge/loop/` | Desired-state loop (`diff`, `authorize`, `dispatch`, `mahoraga-scan`, `verify-class`; `post_merge_gate` as a library function) |
-| `crates/incierge-kernel/` + `src/incierge/kernel/` | Optional native Rust kernel workspace with zero-dependency Python stdlib fallback |
-| `src/incierge/sandbox/` | Semantic Sandbox engine, wrapper peeling tokenizer, and 7 Blocking Conditions interceptor |
+| `crates/incierge-kernel/` + `src/incierge/kernel/` | Optional native Rust kernel workspace (crates: serde, serde_json, sha2, hmac, hex) with a Python stdlib fallback |
+| `src/incierge/sandbox/` | Command sandbox engine, wrapper peeling tokenizer, and interceptor for Blocking Conditions 1-5 |
 | `src/incierge/adapter/` | Universal LLM execution adapters (Claude, OpenAI, Gemini, local OpenAI-compatible) |
 | `src/incierge/broker/` | Concurrent Git lock broker and PID liveness supervisor |
 | `COMMERCIAL_BOUNDARY.md`, `CLA.md`, `TRADEMARK.md` | Open-Core two-tier licensing boundary, contributor license agreement, and trademark policy |

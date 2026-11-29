@@ -375,7 +375,7 @@ GUARD_TOOLS_SCHEMA: List[Dict[str, Any]] = [
     },
     {
         "name": "incierge_sandbox_evaluate",
-        "description": "Evaluate a shell command against the 7 Blocking Conditions semantic sandbox.",
+        "description": "Evaluate a shell command against Blocking Conditions 1-5 (lexical command sandbox).",
         "inputSchema": {
             "type": "object",
             "properties": {"command": {"type": "string"}},

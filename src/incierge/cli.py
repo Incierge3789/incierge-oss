@@ -2,17 +2,17 @@
 # -*- coding: utf-8 -*-
 """incierge.cli — command-line interface for incierge (Open-Core v0.2.0).
 
-Zero-dependency CLI:
+CLI of the incierge Python package (no runtime dependencies):
 - `incierge init`: Scaffold a doctrine file (with `--full`: purpose file, conditions and observations ledgers)
-- `incierge install-hooks`: Install hook scripts & Guard MCP config for Claude, Cursor, Codex, Antigravity
+- `incierge install-hooks`: Install hook scripts for Claude Code and Cursor (Cursor: beforeShellExecution and stop only) and Guard MCP config for Claude Code, Cursor, Codex and Antigravity
 - `incierge router`: 6-runner capacity planner & cross-family reviewer selector
 - `incierge review`: Cross-review admission check (3-round budget, timeout floor)
 - `incierge loop`: desired-state loop (`diff`, `authorize`, `dispatch`, `mahoraga-scan`, `verify-class`)
 - `incierge guard-mcp`: Run the 7-tool Guard MCP JSON-RPC 2.0 stdio server
 - `incierge kernel`: Inspect or build optional native Rust `incierge-kernel`
 - `incierge doctor`: Check doctrine file, decision-log hash chain, and sandbox positive/negative controls
-- `incierge sandbox`: Evaluate commands against 7 Blocking Conditions / run sandbox MCP
-- `incierge broker`: Git concurrency index.lock manager
+- `incierge sandbox`: Evaluate commands against the five command classes of Blocking Conditions 1-5 (conditions 6-7 are separate scripts) / run sandbox MCP
+- `incierge broker`: Git concurrency index.lock manager (`acquire` records the CLI's own PID and exits, so the lock is immediately reclaimable)
 - `incierge gate`: Rule 5 empty judgment and pre-commit self-checker
 - `incierge adapter`: Multi-model execution adapter formatting and provider inspection
 """
@@ -452,7 +452,7 @@ def main(argv: Optional[List[str]] = None) -> int:
         description="incierge — governance toolkit for autonomous coding agents",
         epilog=(
             "also: `incierge sandbox [run] [--json] [--cwd DIR] [--] <command...>` evaluates a command "
-            "against the 7 Blocking Conditions; `incierge sandbox mcp` runs the sandbox MCP server."
+            "against the command classes of Blocking Conditions 1-5 (lexical match); `incierge sandbox mcp` runs the sandbox MCP server."
         ),
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
@@ -466,7 +466,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_init.set_defaults(func=cmd_init)
 
     # install-hooks
-    p_hooks = subparsers.add_parser("install-hooks", help="Install hook scripts & Guard MCP config for AI clients")
+    p_hooks = subparsers.add_parser("install-hooks", help="Install hook scripts (Claude Code, Cursor) & Guard MCP config (Claude Code, Cursor, Codex, Antigravity)")
     p_hooks.add_argument("--repo", default=".", help="Target repository directory")
     p_hooks.add_argument("--target", default="all", help="Comma-separated: claude,cursor,codex,antigravity,all")
     p_hooks.add_argument("--dry-run", action="store_true", help="Report planned files without writing")
@@ -525,7 +525,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_doc.set_defaults(func=cmd_doctor)
 
     # broker
-    p_brk = subparsers.add_parser("broker", help="Git concurrency index.lock manager")
+    p_brk = subparsers.add_parser("broker", help="Git concurrency index.lock manager (acquire: the CLI records its own PID and exits)")
     p_brk.add_argument("action", choices=["status", "break-stale", "acquire", "release"])
     p_brk.add_argument("--repo", default=".", help="Git repo path")
     p_brk.add_argument("--timeout", type=float, default=10.0, help="Lock acquire timeout (s)")

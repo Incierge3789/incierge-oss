@@ -38,11 +38,8 @@ When multiple autonomous agents (Cursor, Claude Code, Aider, Codex, GitHub Actio
 ### 1. Installation
 
 ```bash
-# Direct installation
-pip install git-lock-broker
-
-# Or use standalone zero-dependency script directly
-curl -sSL https://raw.githubusercontent.com/Incierge3789/incierge-oss/main/scripts/git_lock_broker.py -o /usr/local/bin/git-lock-broker
+# Not published on PyPI. Use the standalone zero-dependency script from the repository tag
+curl -sSL https://raw.githubusercontent.com/Incierge3789/incierge-oss/v0.2.0/scripts/git_lock_broker.py -o /usr/local/bin/git-lock-broker
 chmod +x /usr/local/bin/git-lock-broker
 ```
 

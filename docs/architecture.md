@@ -18,7 +18,7 @@ Incierge provides machine-enforced governance, semantic sandboxing, and executio
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                          2. Semantic Sandbox Engine                         │
 │  - Shell Tokenization & Wrapper Peeling (sudo, env, nohup, timeout, xargs)  │
-│  - 7 Blocking Conditions Gate (git reset --hard, rm -rf /, DROP TABLE)      │
+│  - Blocking Conditions 1-5 Gate (git reset --hard, rm -rf /, DROP TABLE)    │
 │  - Lexical check only: not an isolation boundary (see README limits)        │
 │  - Immediate Fail-Closed Interception before Subprocess Execution           │
 └──────────────────────────────────────┬──────────────────────────────────────┘

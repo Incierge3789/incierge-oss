@@ -5,7 +5,7 @@
 
 ```
 src/incierge/
-├── sandbox/    コマンドの語彙検査（7 Blocking Conditions）と sandbox MCP サーバ
+├── sandbox/    コマンドの語彙検査（Blocking Conditions 1〜5 の 5 種類。6・7 は別スクリプト）と sandbox MCP サーバ
 ├── broker/     git の index.lock 競合の仲裁（PID 生存確認つき）
 ├── adapter/    標準ライブラリだけの HTTP モデルアダプタ（Anthropic / OpenAI / Gemini / ローカル）
 ├── gate/       Rule 5（空判定・恒真対照）の pre-commit 検査
@@ -23,6 +23,6 @@ docs/ ledger/ schema/     公開文書・否定結果の台帳・台帳のスキ
 
 ## 依存方向
 
-- 実行時依存は Python 標準ライブラリのみ。Rust kernel は任意で、無ければ同じ JSON を返す Python 実装が使われる。
+- Python パッケージの実行時依存は標準ライブラリのみ（Rust crate は serde / serde_json / sha2 / hmac / hex に依存）。Rust kernel は任意で、無ければ同じ JSON を返す Python 実装が使われる。
 - `guard` は `sandbox` と `gate` を使う。`harness` は `guard` と `sandbox` を使う。`kernel` は `loop` を使う。
 - `sandbox` の検査は語彙（字句）レベルで、隔離境界ではない。限界は README の「What this does not claim」を参照。

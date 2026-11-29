@@ -68,7 +68,7 @@ class TestSandboxInterceptor(unittest.TestCase):
             self.assertEqual(dec.violation_type, "git_destructive_operation")
 
     def test_negative_controls_git_push_force_variants(self):
-        """陰性対照: 結合 flag・+refspec・--mirror の force も遮断する (S100 Review r1)。"""
+        """陰性対照: 結合 flag・+refspec・--mirror の force も遮断する。"""
         dangerous = [
             "git push -vf origin main",
             "git push -fu origin main",
@@ -89,7 +89,7 @@ class TestSandboxInterceptor(unittest.TestCase):
             self.assertTrue(dec.allowed, f"Non-force push should be allowed: {cmd} (reason: {dec.reason})")
 
     def test_negative_controls_nested_execution(self):
-        """陰性対照: sh -c / eval / 命令置換 / shell に流す heredoc の中身も同じ規則で遮断する (S100 Review r1)。"""
+        """陰性対照: sh -c / eval / 命令置換 / shell に流す heredoc の中身も同じ規則で遮断する。"""
         dangerous = [
             "sh -c 'git reset --hard'",
             "bash -lc \"git push -f origin main\"",

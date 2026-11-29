@@ -1,20 +1,17 @@
 # ADR-0003: 命名規約
 
-- Status: Accepted（2026-07-18）
+- Status: Accepted
 
 ## Decision
 
 | 名前 | 意味 |
 |---|---|
-| **incierge** | 器。層を束ねる monorepo の名前であり、個々の機能の名前ではない |
-| **xxx-ops** | 層名の規約。`agent-ops`＝個人層、`org-ops`＝組織層 |
-| **unk0** | 正準状態層。「今の正本は何か」に答える canon/state エンジン |
-| **metrology** | 計測層。コーパス衛生・トークナイザ・極小 LM の計測/学習スタック |
+| **incierge** | Python パッケージ名・CLI 名・リポジトリ名。個々の機能の名前ではない |
+| **incierge-kernel** | 任意の Rust クレート（`crates/incierge-kernel`）。バイナリ名も同じ |
+| `src/incierge/<name>/` | 機能ごとのサブパッケージ。役割を表す英単語 1 語（sandbox, broker, adapter, gate, capacity, review, harness, guard, loop, kernel） |
 
 ## 規則
 
-1. 新しい層を足す場合、運用系は `xxx-ops` 形式、非運用系（状態・計測など）は
-   役割を表す単語 1 語を用いる。
-2. 層ディレクトリ名＝層名。repo 名や旧名（opskit / lm-stack 等）は履歴とドキュメント
-   にのみ残り、器の中の構造には現れない。
-3. 旧名との対応は README の層一覧表を正とする。
+1. 新しい機能は `src/incierge/` 直下に役割を表す英単語 1 語のサブパッケージとして足す。
+2. CLI のサブコマンド名は、対応するサブパッケージの役割に合わせる（例外は `install-hooks`, `guard-mcp`）。
+3. 用語の定義は 1 か所に置く。別の文書に写すと、更新されない 2 つ目の定義になる。

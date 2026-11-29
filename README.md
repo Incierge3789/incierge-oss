@@ -4,17 +4,18 @@
 [![Python](https://img.shields.io/badge/python-3.9+-brightgreen.svg)](pyproject.toml)
 [![Zero Dependencies](https://img.shields.io/badge/dependencies-0-success.svg)](pyproject.toml)
 [![MCP Ready](https://img.shields.io/badge/MCP-JSON--RPC_2.0-orange.svg)](docs/mcp_tutorial.md)
-[![Self-Check Tests](https://img.shields.io/badge/tests-17%2F17_passing-brightgreen.svg)](scripts/run_tests.py)
+[![Self-Check Tests](https://img.shields.io/badge/tests-23%2F23_files_passing-brightgreen.svg)](scripts/run_tests.py)
 
-**Zero-Dependency Autonomous Multi-Agent Governance & Safety OS.**
+**A zero-dependency toolkit for governing autonomous coding agents (Open-Core v0.2.0).**
 
-Machine-enforced discipline for autonomous software development workflows running without human supervision (`ask_human=false`):
-- **7 Blocking Conditions**: Preemptively intercepts irreversible work destruction (`git reset --hard`, `rm -rf /`, `git push --force`, `DROP TABLE`).
-- **Semantic Sandbox Engine**: a lexical shell-command risk interceptor (not an isolation boundary; see the limits below).
-- **Universal Model Adapters**: Direct HTTP inference across Anthropic Claude, OpenAI, and Google Gemini using strictly Python standard library (`urllib.request`).
-- **Model Context Protocol (MCP) Server**: Stdio JSON-RPC 2.0 server connecting seamlessly to **Cursor**, **Claude Code**, **Antigravity**, and **VS Code**.
-- **Git Lock Broker**: Mediates multi-agent Git write races and recovers orphaned locks via OS-level PID liveness inspection (`os.kill(pid, 0)`).
-- **Forensic Content Scanner & IP Boundary Gate**: 3-tier fail-closed content and secret verification.
+Machine-checked rules for autonomous software development workflows (`ask_human=false`: the agent is told not to ask for routine confirmation). Most checks are lexical or keyword rules, not semantic analysis; see the limits below. Licensed under **Apache-2.0** (see [`COMMERCIAL_BOUNDARY.md`](COMMERCIAL_BOUNDARY.md) for the Open-Core boundary):
+- **6-Runner Terrain-First Capacity Router (`incierge router`)**: Plans parallel slices and cross-family reviewers across `claude`, `codex`, `cursor`, `agy`, `muse`, and `gemma`. Host RAM is read from the OS but available RAM is estimated as 65% of it, and the per-runner quota windows (`reset_at_epoch`) are a built-in table: nothing meters real usage. It prints a plan; it does not launch anything.
+- **Cross-Review 3-Round Contract (`incierge review`)**: An admission check, not a launcher: given a ledger of earlier review launches it decides whether another is allowed under 3-bucket budgets (`plan_review`, `review`, `other`), a minimum timeout, and Round 3 pair catch-up. Handshake and timeout failures are recognised by substring match and do not consume a round.
+- **Runtime Hook Chain (`incierge install-hooks`)**: Writes hook scripts and Guard MCP config for **Claude Code**, **Cursor**, **Codex**, and **Antigravity**, merging into existing client config files. The generated files contain the absolute paths of the Python interpreter and repository on the machine that ran the command. The hook dispatcher (`strip_venv_env`, tool-name mapping across runners) treats a failing `PreToolUse` hook as a block.
+- **7-Tool Guard MCP Server (`incierge guard-mcp`)**: A hash-chained `docs/decision_log.jsonl`, a protected-path check that requires a prior logged decision before editing files such as `policy/*` or `LICENSE`, and a pattern-based check for needless confirmation questions, over stdio JSON-RPC 2.0. The log is tamper-evident, not tamper-proof: the same server lets an agent record its own approval, so it is a tripwire and an audit trail, not an authority.
+- **Desired-State Loop & Mahoraga Defect Scan (`incierge loop` / `crates/incierge-kernel`)**: `diff-compute` runs each condition's probe command, HMAC-signed `scout` (read-only) / `build` slice tokens, recurring-defect promotion from an observations ledger, and `verify-class` (a detector must fail on the injected defect and pass on a clean state). `post_merge_gate` (run a check, `git revert` HEAD on failure) is a library function, not a CLI command. The optional Rust kernel implements `diff-compute` and `mahoraga-scan` only; everything else, including token signing, is Python. Without a built kernel the Python engine is used.
+- **7 Blocking Conditions & Semantic Sandbox**: Blocks, by lexical command matching (see the limits below), irreversible work destruction (`git reset --hard`, `rm -rf /`, `git push --force`, `DROP TABLE`).
+- **Universal Model Adapters & Git Lock Broker**: Direct stdlib HTTP inference (`Claude`, `OpenAI`, `Gemini`, local `MLX`/`llama.cpp`) and PID-verified `.git/index.lock` arbitration.
 
 ---
 
@@ -54,7 +55,7 @@ Output:
 # Safe operation -> APPROVED (exit 0)
 incierge sandbox run -- "git status --short"
 
-# Catastrophic operation -> BLOCKED (exit 1)
+# Catastrophic operation -> BLOCKED (exit 2)
 incierge sandbox run -- "git reset --hard HEAD~1"
 ```
 
@@ -192,9 +193,16 @@ make check
 
 | path | what it is |
 |---|---|
+| `src/incierge/capacity/` | 6-runner capacity planner and cross-family Fan-In reviewer selector |
+| `src/incierge/review/` | Cross-Review admission check: 3-bucket budget, timeout floor, and 3-round cap |
+| `src/incierge/harness/` | Runtime hook chain dispatcher, hook runner, and 4-client hook/MCP installer |
+| `src/incierge/guard/` | 7-tool Guard MCP JSON-RPC 2.0 server and hash-chained `decision_log.jsonl` log |
+| `src/incierge/loop/` | Desired-state loop (`diff`, `authorize`, `dispatch`, `mahoraga-scan`, `verify-class`; `post_merge_gate` as a library function) |
+| `crates/incierge-kernel/` + `src/incierge/kernel/` | Optional native Rust kernel workspace with zero-dependency Python stdlib fallback |
 | `src/incierge/sandbox/` | Semantic Sandbox engine, wrapper peeling tokenizer, and 7 Blocking Conditions interceptor |
-| `src/incierge/adapter/` | Universal LLM execution adapters (Claude, OpenAI, Gemini) with zero external dependencies |
+| `src/incierge/adapter/` | Universal LLM execution adapters (Claude, OpenAI, Gemini, local OpenAI-compatible) |
 | `src/incierge/broker/` | Concurrent Git lock broker and PID liveness supervisor |
+| `COMMERCIAL_BOUNDARY.md`, `CLA.md`, `TRADEMARK.md` | Open-Core two-tier licensing boundary, contributor license agreement, and trademark policy |
 | `docs/mcp_tutorial.md` | Model Context Protocol (MCP) configuration guide for Cursor, Claude Code, Antigravity |
 | `docs/architecture.md` | In-depth architectural specification and formal boundary definitions |
 | `docs/prereg.scan.md` | The frozen pattern table and positive controls; parsed directly by forensic scanner |
@@ -234,7 +242,7 @@ Measured on the private system this was extracted from, as of 2026-08-15. They a
 
   **These are readings with a timestamp, not properties of this repository.** They move within a single day; an earlier reading the same day was 6 / 104 on the default denominator.
 
-- The phase order and the gate chain described here are the ones the private system runs on. `scripts/tautological_control_gate.py` came from that system rather than being reimplemented for publication — but it is **one of the five copies that were adapted**, not one of the two that remain byte-identical: two glob patterns naming private lanes and one internal identifier were removed. `docs/ja/README.md` records source and published digests for all seven copies, and which two are still byte-identical.
+- The phase order and the gate chain described here are the ones the private system runs on. `scripts/tautological_control_gate.py` came from that system rather than being reimplemented for publication — but it is **one of the five copies, all of which were adapted**: two glob patterns naming private lanes and some internal identifiers were removed. `docs/ja/README.md` records source and published digests for all five.
 - Cross-review runs with a quorum of two independent bases. That is an operating practice, **not something this repository ships** — there is no cross-review tool, hook, or config here, and nothing in `make check` enforces it. It is stated because it is how the findings below were produced, not as a feature.
 
 **None of the underlying data is in this repository, and you cannot re-derive these numbers from it.** The 104-task window is private operational telemetry; what is published is the schema those records have (`schema/ledger.json`), not the records. The `source` field on each negative result names **the lane a measurement came from, not a path** — earlier versions carried private repository paths, and `docs/disclosure.md` rule D5 took them out. Treat the figures as reported, not as reproducible: the reproducible part of this repository is the gates, and those you can run.
@@ -267,11 +275,11 @@ NR-003 is the one worth reading. A positive result had already been produced bef
 
 Extracted from a private repository at commit `aa1a5a68e27b3992a26386edc301e898b8887153`, dated 2026-08-15T06:59:46+09:00. This repository has no history in common with it: it starts from an empty root, and every file here was scanned before it was placed.
 
-Seven files were copied from that commit. **Two are byte-identical to their source. Five were adapted**, each with one declared change, because an audit found that the copies carried private paths and an internal identifier namespace that `docs/disclosure.md` rule D5 makes private.
+Seven files were copied from that commit. Two of them, `docs/ja/ARCHITECTURE.md` and `docs/ja/ADR-0003-naming.md`, described a layout of the private system rather than this repository; they have been replaced by short documents written for this repository and are no longer copies. **Of the five copies that remain, none is byte-identical to its source any more: all five were adapted**, each with its declared changes, because an audit found that the copies carried private paths and an internal identifier namespace that `docs/disclosure.md` rule D5 makes private.
 
 | | files | what the digest table in `docs/ja/README.md` records |
 |---|---|---|
-| verbatim | 2 | one digest, which is both the source's and the published file's |
+| verbatim | 0 | (none) |
 | adapted | 5 | two digests — the source's and the published file's — plus what changed |
 
 A test asserts that a verbatim row really is identical and an adapted row really is not, so an edited file cannot keep a verbatim claim.

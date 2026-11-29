@@ -1,29 +1,28 @@
-# ARCHITECTURE — 層モデル
+# ARCHITECTURE — 構成（このリポジトリのみ）
+
+英語版 [`docs/architecture.md`](../architecture.md) の要点を日本語でまとめたもの。
+このリポジトリに含まれるものだけを述べる。
 
 ```
-incierge（器）
-├── org-ops/        組織層：複数主体で運用するための配布形・合意機構（accord/opskit）
-├── agent-ops/      個人層：自走オペレーション OS（sprint 工程・gate・hook・受入）
-│   └── ops-meta/   個人層の編集点：hook / policy / doctrine / schema の正本
-├── unk0/           正準状態層：正本（canon）と観測 state の突合エンジン
-└── metrology/      計測層：LM スタック（コーパス衛生 → トークナイザ → 極小 LM）
+src/incierge/
+├── sandbox/    コマンドの語彙検査（7 Blocking Conditions）と sandbox MCP サーバ
+├── broker/     git の index.lock 競合の仲裁（PID 生存確認つき）
+├── adapter/    標準ライブラリだけの HTTP モデルアダプタ（Anthropic / OpenAI / Gemini / ローカル）
+├── gate/       Rule 5（空判定・恒真対照）の pre-commit 検査
+├── capacity/   6 ランナーの容量計画（計画を出力するだけで、何も起動しない）
+├── review/     cross-review の起動可否判定（3 ラウンド上限・timeout 下限）
+├── harness/    hook ディスパッチャと、各クライアント向け hook / MCP 設定の installer
+├── guard/      Guard MCP サーバ（7 ツール）とハッシュ連鎖の decision_log.jsonl
+├── loop/       desired-state の差分計算・slice token・Mahoraga 走査
+├── kernel/     任意の Rust バイナリ呼び出し橋渡し（無ければ Python 実装で動く）
+└── cli.py      `incierge` コマンド
+crates/incierge-kernel/   diff-compute と mahoraga-scan の Rust 実装（任意）
+scripts/                  走査器（scan_forensic）・各種 gate・テスト実行
+docs/ ledger/ schema/     公開文書・否定結果の台帳・台帳のスキーマ
 ```
-
-## 層の責任分界
-
-- **org-ops（組織層）**: 個人層で成立した運用 OS を、単一機・単一人依存を除去して
-  配布可能にする形。合意（agreement）の突合と配布物のパッケージングを持つ。
-- **agent-ops（個人層）**: 実行主体。sprint 工程、品質 gate、自走 loop、受入検証。
-  運用データ（beads・ログ・トレース）は**この monorepo には持ち込まない**
-  （原本は元 repo bundle と実機に残る。ここに入るのはコード・文書層のみ）。
-- **ops-meta（個人層の編集点）**: agent-ops が参照する hook・policy・doctrine の正本。
-  agent-ops 配下に物理配置することで「編集点は 1 箇所」を器の構造として固定する。
-- **unk0（正準状態層）**: 「今の正本は何か」に答える層。canon 承認・staleness 表示・
-  観測 repo head の突合。他層から read-only で照会される。
-- **metrology（計測層）**: 計測・学習の層。データ本体は git 外
-  （計測層のデータ配置規約を参照）。
 
 ## 依存方向
 
-org-ops → agent-ops → ops-meta、全層 → unk0（read-only 照会）。
-metrology は他層のトレースを git 外パス経由で読むのみで、逆流しない。
+- 実行時依存は Python 標準ライブラリのみ。Rust kernel は任意で、無ければ同じ JSON を返す Python 実装が使われる。
+- `guard` は `sandbox` と `gate` を使う。`harness` は `guard` と `sandbox` を使う。`kernel` は `loop` を使う。
+- `sandbox` の検査は語彙（字句）レベルで、隔離境界ではない。限界は README の「What this does not claim」を参照。

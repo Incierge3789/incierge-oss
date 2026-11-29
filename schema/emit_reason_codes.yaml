@@ -63,7 +63,7 @@ evidence_kind:
 
 # lane 越境の拒否・隔離 (next-axis-select の dropped_cross_lane.reason /
 # locus_out_of_lane[].reason。定義点 = _project_boundary.lane_refusal)
-# 2026-08-11 (F-082 隣接修理): 89 字の散文を構造ラベル化。owner 値は別置き
+# 2026-08-11: 89 字の散文を構造ラベル化。owner 値は別置き
 # (goal= / target= の値は registry owner の閉集合)。
 lane_route:
   - owner_lane_mismatch       # goal と target の owner lane が不一致 → 起票拒否

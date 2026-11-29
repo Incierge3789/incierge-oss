@@ -31,11 +31,30 @@ class TestCleanroomGovernance(unittest.TestCase):
         if hasattr(sys, "stdlib_module_names"):
             stdlib_names.update(sys.stdlib_module_names)
         else:
-            # Fallback for Python < 3.10
-            stdlib_names.update([
-                "os", "sys", "re", "json", "urllib", "dataclasses", "typing", "abc",
-                "shlex", "pathlib", "fcntl", "argparse", "ast", "tempfile", "unittest"
-            ])
+            # Python < 3.10 has no sys.stdlib_module_names: treat a top-level module as standard
+            # library only if it is found in the interpreter's own stdlib directory (not in
+            # site-packages), so a third-party import still fails.
+            import importlib.util
+            import sysconfig
+
+            stdlib_dir = pathlib.Path(sysconfig.get_paths()["stdlib"]).resolve()
+            for py_file in SRC_DIR.rglob("*.py"):
+                for node in ast.walk(ast.parse(py_file.read_text(encoding="utf-8"))):
+                    names = []
+                    if isinstance(node, ast.Import):
+                        names = [al.name.split(".")[0] for al in node.names]
+                    elif isinstance(node, ast.ImportFrom) and node.level == 0 and node.module:
+                        names = [node.module.split(".")[0]]
+                    for top in names:
+                        spec = importlib.util.find_spec(top)
+                        origin = getattr(spec, "origin", None)
+                        if spec is not None and origin and origin not in ("built-in", "frozen"):
+                            try:
+                                in_stdlib = stdlib_dir in pathlib.Path(origin).resolve().parents
+                            except OSError:
+                                in_stdlib = False
+                            if in_stdlib and "site-packages" not in origin:
+                                stdlib_names.add(top)
 
         # Allow internal package name
         allowed_top_levels = stdlib_names | {"incierge", "__future__"}

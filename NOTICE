@@ -1,24 +1,32 @@
-incierge-oss
+incierge
 Copyright 2026 Incierge
 
 This product includes software developed by the incierge project.
 
-Licensed under the Apache License, Version 2.0. See the LICENSE file.
+Governance checks, runner planning, the runtime hook chain, the review
+admission check, the desired-state loop, the Mahoraga defect scan, the Guard
+MCP server, and the optional kernel in this repository are licensed under the Apache License,
+Version 2.0 (see the LICENSE file).
+
+For the Open-Core two-tier boundary separating this Apache-2.0 repository from
+enterprise multi-organization consensus (`accord`) and automated custom model
+manufacturing modules, see COMMERCIAL_BOUNDARY.md and TRADEMARK.md.
 
 ---
 
 Third-party material
 --------------------
 
-None at present.
+1. Python runtime (`src/incierge/`)
+   Zero external runtime dependencies (Python Standard Library only).
 
-The content scanner carries a class for third-party OSS
-(`e_third_party_oss` in docs/prereg.scan.md, severity `warn`). If material
-under another licence is ever carried into this repository, its copyright and
-licence text are reproduced in this file, separately from Apache-2.0, rather
-than being covered by the Apache notice alone. A permissive licence such as MIT
-requires its own copyright notice to be preserved; an Apache-2.0 notice on its
-own does not satisfy that.
+2. Standalone `tools/git-lock-broker/`
+   Portions documented under permissive terms as noted in its local metadata;
+   copyright 2026 Incierge.
 
-Recorded scans have found no such material. The last full scan covered every
-tracked file and reported zero warnings in this class.
+3. Optional native Rust kernel (`crates/incierge-kernel/Cargo.toml`)
+   When compiled from source via `cargo build` or `incierge kernel build`, the
+   optional native binary links standard Rust ecosystem crates dual-licensed
+   under Apache-2.0 OR MIT (`serde`, `serde_json`, `sha2`, `hmac`, `hex`),
+   plus their own transitive dependencies. No binary artifacts are stored in
+   git; source builds resolve those crates under their Apache-2.0 option.

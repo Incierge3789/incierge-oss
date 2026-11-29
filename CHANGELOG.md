@@ -6,6 +6,63 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Until 1
 a minor version may contain breaking changes; they are listed under **Changed** or
 **Removed** with the migration step.
 
+## [0.2.0] - 2026-11-29
+
+Adds a capacity planner, a review-admission check, a runtime hook chain, a Guard MCP server,
+a desired-state loop and an optional Rust kernel to the v0.1.0 toolkit (sandbox, lock broker,
+adapters, Rule 5 gate), and writes down the Open-Core boundary (`COMMERCIAL_BOUNDARY.md`,
+`CLA.md`, `TRADEMARK.md`). Most of the new checks are lexical or keyword rules, not analysis.
+
+### Added
+- `incierge.capacity` (`incierge router status|plan`) — capacity planner across `claude`,
+  `codex`, `cursor`, `agy`, `muse`, and `gemma` (`frontier` / `standard` / `bulk` / `local`):
+  concurrency sized from host CPU count and RAM (available RAM is estimated as 65% of total),
+  `reset_at_epoch` quota-window arithmetic over a built-in table (no usage metering), vendor-
+  diverse Fan-Out slice packing, and cross-family Fan-In reviewer selection. It prints a plan
+  and launches nothing.
+- `incierge.review` (`incierge review`) — admission check for cross-review rounds (it decides
+  whether a launch is allowed; it does not run reviewers): 3-bucket budget (`plan_review`,
+  `review`, `other`), minimum timeout (`min_inner_timeout_s=300`), substring-based
+  handshake/transport failure classification that does not consume a round, and Round 3
+  pair-vendor catch-up. Exit code 2 when a launch is refused.
+- `incierge.harness` (`incierge install-hooks`) — runtime hook dispatcher (`strip_venv_env`,
+  cross-runner tool-name mapping, a failing `PreToolUse` hook blocks) and an installer that
+  writes hook scripts and Guard MCP config for Claude Code, Cursor, Codex, and Antigravity,
+  merging into existing client config files. Generated files contain the absolute interpreter
+  and repository paths of the machine that ran the installer.
+- `incierge.guard` (`incierge guard-mcp` / `incierge-mcp`) — 7-tool Guard MCP JSON-RPC 2.0
+  server over a hash-chained `docs/decision_log.jsonl` (tamper-evident, not tamper-proof; the
+  server can also record an agent's own approval), a protected-path check that needs a prior
+  logged decision, keyword matching for four human-notification conditions, and pattern
+  matching for needless confirmation questions. Decision-record locking needs POSIX `fcntl`.
+- `incierge.loop` (`incierge loop`) — desired-state loop (`diff`, `authorize`, `dispatch`,
+  `mahoraga-scan`, `verify-class`) with HMAC-SHA256 `SliceDispatchToken`s, read-only `scout`
+  staging when a condition declares no `write_files`, and `verify-class`, which requires a
+  detector command that fails on the injected defect and one that passes on a clean state
+  (both must be given). `post_merge_gate` (run a check, `git revert` HEAD on failure) is a
+  library function, not a CLI command.
+- `crates/incierge-kernel` & `incierge.kernel` (`incierge kernel status|build`) — optional
+  native Rust kernel implementing `diff-compute` and `mahoraga-scan` (probes time out after
+  15 s, as in the Python engine), used when `INCIERGE_KERNEL_BIN` or a build under `target/`
+  or `.incierge/bin/` exists; otherwise the Python engine runs. A same-named binary on `PATH`
+  is deliberately ignored. Token signing is Python only.
+- `incierge.adapter.local` (`LocalOpenAIAdapter`) — keyless adapter for local OpenAI-compatible
+  servers (`muse`, `gemma`, `local`, `mlx`, `llamacpp`, `ollama`), a `/v1/models` probe, and a
+  `check_ram_guard` helper (64 GB default floor). It does not start any server.
+- Governance & legal boundary documents: `COMMERCIAL_BOUNDARY.md`, `CLA.md`, `TRADEMARK.md`,
+  and updated `NOTICE`.
+
+### Changed
+- `import incierge` no longer re-exports `evaluate_command`, `SandboxDecision`, `GitLockBroker`,
+  `check_empty_judgement` or `check_precommit`; import them from `incierge.sandbox.interceptor`,
+  `incierge.broker.lock` and `incierge.gate.selfcheck`.
+- Console scripts `incierge-mcp` (Guard MCP) and `incierge-sandbox-mcp` (sandbox MCP) are added.
+- `docs/ja/ARCHITECTURE.md` and `docs/ja/ADR-0003-naming.md` described the private system's
+  layout rather than this repository; they are replaced by documents about this repository.
+  Internal work-item identifiers are removed from comments, docs and test names, so
+  `docs/ja/guard_positive_tests.md` is no longer a verbatim copy (`docs/ja/README.md`).
+- `Cargo.lock` is committed, since the kernel crate ships a binary.
+
 ## [0.1.0] - 2026-09-24
 
 First public release of the `incierge` Python package: a zero-dependency toolkit for
@@ -59,4 +116,5 @@ running AI coding agents under explicit, machine-checked boundaries.
   spellings such as `.git/`, `.git/*`, `${HOME}/`). See
   [`docs/security/assessment-v0.1.0.md`](docs/security/assessment-v0.1.0.md).
 
+[0.2.0]: https://github.com/Incierge3789/incierge-oss/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Incierge3789/incierge-oss/releases/tag/v0.1.0

@@ -39,5 +39,6 @@ venv/
 .DS_Store
 dist/
 build/
+target/
+.incierge/
 *.egg-info/
-

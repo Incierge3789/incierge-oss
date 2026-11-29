@@ -17,6 +17,21 @@ import time
 from typing import Optional, Tuple, List, Dict, Any
 
 
+def git_process_running() -> bool:
+    """True if any process named ``git`` is running, or if that cannot be determined.
+
+    Used before reclaiming a lock whose holder is unknown. Not being able to tell counts as
+    "running": the safe mistake is to wait, not to delete a lock git may still own.
+    """
+    try:
+        res = subprocess.run(["pgrep", "-x", "git"], capture_output=True, text=True, timeout=2.0)
+    except (OSError, subprocess.TimeoutExpired):
+        return True
+    if res.returncode == 1:          # pgrep: no process matched
+        return False
+    return True                      # 0 = matched; anything else = could not tell
+
+
 class LockTimeoutError(RuntimeError):
     """Raised when a lock cannot be acquired within the timeout period."""
     pass
@@ -94,8 +109,16 @@ class GitLockBroker:
         alive = self._is_pid_alive(holder_pid) if holder_pid else False
 
         # A live holder is never stale, however old the lock is: breaking it would let a second
-        # writer in while the first is still running. Age only decides for dead or unknown holders.
-        is_stale = (not alive) and age >= 1.0
+        # writer in while the first is still running.
+        if holder_pid is not None:
+            # Known holder (the broker records its PID): stale only once that process is gone.
+            is_stale = (not alive) and age >= 1.0
+        else:
+            # Unknown holder, e.g. a lock git itself created. git records no PID in index.lock and
+            # may close the file while it still owns the lock (hooks run with the lock held), so
+            # "no PID found" does not mean "nobody holds it". Treat it as orphaned only when it is
+            # older than the stale threshold and no git process is running at all.
+            is_stale = age > self.stale_threshold and not git_process_running()
         long_held = alive and age > self.stale_threshold
 
         return {

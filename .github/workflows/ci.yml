@@ -47,6 +47,12 @@ jobs:
         run: |
           python3 scripts/run_tests.py
 
+      - name: "Gate 5: Dependency CVE audit (pip-audit over uv.lock)"
+        if: matrix.python-version == '3.13'
+        run: |
+          python3 -m pip install uv pip-audit
+          make audit
+
       - name: Install packaging toolchain
         run: |
           python3 -m pip install --upgrade pip build twine

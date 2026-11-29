@@ -30,7 +30,7 @@ gate は 1 と 2 でのみ block する (近似で止めない)。
 **ratchet は path 集合で比較する** — 件数だけだと入れ替えで穴を維持できる
 (空判定 gate で同じ修理をした)。
 
-## F-097
+## 対照ファイルを列挙できない時
 
 対照ファイルを列挙できなければ **rc=2** (0 件と読まない)。
 
@@ -128,7 +128,7 @@ def audit(repo: pathlib.Path = REPO) -> dict:
     files = control_files(repo)
     if files is None:
         return {"measurable": False,
-                "why": "対照ファイルを列挙できない — 0 件と読まない (F-097)"}
+                "why": "対照ファイルを列挙できない — 0 件と読まない"}
     rows = [scan_file(p) for p in files]
     unmeasurable = [r for r in rows if r.get("unmeasurable")]
     bad = [{"path": str(pathlib.Path(r["path"]).relative_to(repo)), **f}

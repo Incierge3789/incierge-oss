@@ -1,0 +1,22 @@
+[package]
+name = "incierge-kernel"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+authors.workspace = true
+description = "Incierge native Rust kernel: desired-state diff-compute and recurring-defect (Mahoraga) scan, with an HMAC-SHA256 helper."
+
+[lib]
+name = "incierge_kernel"
+path = "src/lib.rs"
+
+[[bin]]
+name = "incierge-kernel"
+path = "src/bin/incierge_kernel.rs"
+
+[dependencies]
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+sha2 = "0.10"
+hmac = "0.12"
+hex = "0.4"

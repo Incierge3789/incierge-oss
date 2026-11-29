@@ -17,6 +17,21 @@ import time
 from typing import Optional, Tuple, List, Dict, Any
 
 
+def git_process_running() -> bool:
+    """True if any process named ``git`` is running, or if that cannot be determined.
+
+    Used before reclaiming a lock whose holder is unknown. Not being able to tell counts as
+    "running": the safe mistake is to wait, not to delete a lock git may still own.
+    """
+    try:
+        res = subprocess.run(["pgrep", "-x", "git"], capture_output=True, text=True, timeout=2.0)
+    except (OSError, subprocess.TimeoutExpired):
+        return True
+    if res.returncode == 1:          # pgrep: no process matched
+        return False
+    return True                      # 0 = matched; anything else = could not tell
+
+
 class LockTimeoutError(RuntimeError):
     """Raised when a lock cannot be acquired within the timeout period."""
     pass
@@ -135,9 +150,14 @@ class GitLockBroker:
             elif age > self.stale_threshold:
                 self.log(f"lock held by live PID {pid} for {age:.1f}s (> {self.stale_threshold}s); not reclaimed")
         else:
-            if age > self.stale_threshold:
+            # Unknown holder, e.g. a lock git itself created: git records no PID and may close the
+            # file while it still owns the lock (hooks run with the lock held). Reclaim only when
+            # the lock is older than the threshold and no git process is running at all.
+            if age > self.stale_threshold and not git_process_running():
                 should_reclaim = True
-                reason = f"orphaned lockfile with unknown PID aged {age:.1f}s (> {self.stale_threshold}s)"
+                reason = f"orphaned lockfile with unknown PID aged {age:.1f}s (> {self.stale_threshold}s), no git process running"
+            elif age > self.stale_threshold:
+                self.log(f"lock with unknown holder aged {age:.1f}s; a git process is running, not reclaimed")
 
         if should_reclaim:
             try:

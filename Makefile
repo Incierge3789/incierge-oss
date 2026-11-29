@@ -1,6 +1,6 @@
 PYTHON ?= python3
 
-.PHONY: help setup install-hooks scan check test demo
+.PHONY: help setup install-hooks scan check test audit sbom demo
 
 help:
 	@echo "setup          copy the example literal list into place (one time)"
@@ -8,6 +8,8 @@ help:
 	@echo "scan           run the forensic content scan over every tracked file"
 	@echo "check          run every gate once (scan, controls, schemas)"
 	@echo "test           run the test suite, including the positive controls"
+	@echo "audit          pip-audit over the runtime dependencies locked in uv.lock (needs uv and pip-audit)"
+	@echo "sbom           regenerate sbom.cdx.json (CycloneDX 1.5) from uv.lock (needs uv)"
 	@echo "demo           the minimal working example"
 
 setup:
@@ -34,6 +36,18 @@ check:
 
 test:
 	$(PYTHON) scripts/run_tests.py
+
+audit:
+	uv export --format requirements.txt --no-emit-project --no-hashes -o .audit-requirements.txt
+	pip-audit -r .audit-requirements.txt --format json --disable-pip --no-deps
+
+# The SBOM is uv's CycloneDX 1.5 export of uv.lock. The optional tool-vendor field in
+# metadata.tools is dropped: it carries a company name, which the forensic scan's
+# company-suffix rule rejects on the public surface. Components and dependencies are
+# left exactly as uv wrote them.
+sbom:
+	uv export --format cyclonedx1.5 --no-hashes -o sbom.cdx.json
+	$(PYTHON) -c "import json; p='sbom.cdx.json'; d=json.load(open(p)); [t.pop('vendor', None) for t in d.get('metadata', {}).get('tools', [])]; open(p, 'w').write(json.dumps(d, indent=2) + '\n')"
 
 demo:
 	sh examples/minimal/run.sh

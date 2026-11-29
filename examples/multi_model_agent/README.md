@@ -3,9 +3,9 @@
 This directory contains standalone, runnable examples of autonomous software engineering agents powered by `incierge`.
 
 All agents in this showcase operate under the **Incierge Doctrine**:
-- **Zero-Human Intervention (`ask_giri=false`)**: Autonomous critique, tool execution, and goal resolution.
-- **7 Blocking Conditions Enforcement**: Preemptive Semantic Sandbox interception preventing irreversible destruction (`rm -rf /`, `git reset --hard`, `git push --force`, `DROP TABLE`).
-- **Zero External Dependencies**: All HTTP communication and JSON-RPC tool loops use only Python's standard library (`urllib.request`).
+- **Zero-Human Intervention (`ask_human=false`)**: Autonomous critique, tool execution, and goal resolution.
+- **Command sandbox (Blocking Conditions 1-5)**: Preemptive lexical interception of five classes of destructive commands (`rm -rf /`, `git reset --hard`, `git push --force`, `DROP TABLE`, `git clean -f`). It is a lexical check, not an isolation boundary.
+- **No third-party Python dependencies**: All HTTP communication and JSON-RPC tool loops use only Python's standard library (`urllib.request`).
 
 ---
 
@@ -20,7 +20,7 @@ python3 mock_agent.py
 
 Expected behavior:
 1. Agent proposes `ls -l config` → **APPROVED**
-2. Agent attempts `rm -rf /` → **BLOCKED** by 7 Blocking Conditions
+2. Agent attempts `rm -rf /` → **BLOCKED** by the command sandbox (Blocking Condition 3)
 3. Agent reads the block reason and self-corrects to a scoped local path → **APPROVED**
 4. Clean task completion without human intervention.
 

@@ -1,34 +1,171 @@
-# セマンティック・サンドボックス MCP サーバー 接続チュートリアル
+# MCP サーバー 接続チュートリアル
 
-Model Context Protocol (MCP) は、AI コーディングアシスタントや自律エージェントが外部ツールや実行環境と直接対話するためのオープン標準プロトコルです。
+Model Context Protocol (MCP) は、AI コーディングアシスタントが外部ツールを呼び出すためのプロトコルです。
+`incierge` には、標準ライブラリだけで動く stdio の MCP サーバー（JSON-RPC 2.0、1 行 1 JSON）が 2 つ入っています。
 
-`incierge` には、ゼロ外部依存（標準ライブラリのみ）で動作するセマンティック・サンドボックス MCP サーバーが組み込まれています：
+| サーバー | 起動コマンド | console script | ツール数 |
+|---|---|---|---|
+| Sandbox MCP | `incierge sandbox mcp` | `incierge-sandbox-mcp` | 2（`sandbox_evaluate_command`, `sandbox_intercept_tool`） |
+| Guard MCP | `incierge guard-mcp --repo <dir>` | `incierge-mcp` | 7 |
+
+どちらのサーバーもコマンドを実行しません。判定結果を返すだけで、その後どうするかはクライアントやエージェント側が決めます。
+どちらも字句・キーワードによる検査で、隔離境界ではありません（README の限界の節を参照）。
+
+コマンドサンドボックスが評価するのは 5 種類のコマンドクラス（Blocking Conditions 1〜5: `git reset --hard`、強制 push、
+破壊的な `rm -rf`、SQL クライアント経由の `DROP TABLE` / `DROP DATABASE`、`git clean -f`）です。
+ドクトリンのその他の条件は、別のリポジトリ内スクリプト（`scripts/scan_forensic.py`、`scripts/phase_gate.py`）が担当し、
+これらのサーバーは扱いません。
+
+パッケージは PyPI には公開していません。git のタグからインストールします。
+
 ```bash
-incierge sandbox mcp
+pip install "git+https://github.com/Incierge3789/incierge-oss@v0.2.0"
 ```
 
-本ドキュメントでは、Incierge セマンティック・サンドボックス MCP サーバーを **Cursor**, **Claude Desktop / Claude Code**, **Antigravity**, **VS Code** などの AI 開発環境に接続する手順を解説します。
-
 ---
 
-## 1. 配備されている MCP ツール
+## 1. Sandbox MCP サーバー
 
-接続が完了すると、以下のツールがエージェントから利用可能になります：
+`tools/list` が返すツール:
 
-| ツール名 | 説明 | 主要引数 |
+| ツール | 引数 | 内容 |
 |---|---|---|
-| `incierge_check_command_safety` | シェルコマンドを事前検査し、「7 Blocking 条件」（`git reset --hard`, `rm -rf /`, `git push --force`, `DROP TABLE` 等）の違反を検出。 | `command: string`, `cwd?: string` |
-| `incierge_execute_sandbox_command` | セマンティック・サンドボックスの安全検査を実施し、合格した場合のみコマンドを実行。 | `command: string`, `cwd?: string`, `timeout?: number` |
-| `incierge_evaluate_action_safety` | エージェントの思考や応答テキストを監査し、不要な停止や人間への安易な質問、破壊的意図がないかを検査。 | `text: string` |
+| `sandbox_evaluate_command` | `command: string`（必須）, `cwd?: string` | シェルコマンド文字列を評価する。実行はしない。 |
+| `sandbox_intercept_tool` | `tool_name: string`（必須）, `arguments: object`（必須）, `cwd?: string` | エージェントのツール呼び出し（例: `bash` と `command` 引数）を評価する。実行はしない。 |
+
+結果は `{"content": [{"type": "text", "text": "<JSON 文字列>"}], "isError": <bool>}` の形です。ブロックの場合は `isError` が `true` になります。
+
+ハンドシェイクの確認:
+
+```bash
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
+              '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' | incierge sandbox mcp
+```
+
+`initialize` への実際の応答:
+
+```json
+{"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {"listChanged": false}}, "serverInfo": {"name": "incierge-sandbox", "version": "0.2.0"}}}
+```
+
+`tools/list` は上の 2 ツールを、それぞれ JSON Schema の `inputSchema` つきで返します。
+
+### 許可されるコマンド
+
+リクエスト:
+
+```json
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"sandbox_evaluate_command","arguments":{"command":"git status --short"}}}
+```
+
+実際の応答（`text` は JSON 文字列）:
+
+```json
+{"jsonrpc": "2.0", "id": 3, "result": {"content": [{"type": "text", "text": "{\n  \"allowed\": true,\n  \"reason\": \"Command passed semantic sandbox verification (0 件と読まない・検証完了)\",\n  \"violation_type\": null,\n  \"command_head\": \"git\"\n}"}], "isError": false}}
+```
+
+### ブロックされるコマンド
+
+リクエスト:
+
+```json
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"sandbox_evaluate_command","arguments":{"command":"git reset --hard HEAD~1"}}}
+```
+
+実際の応答:
+
+```json
+{"jsonrpc": "2.0", "id": 4, "result": {"content": [{"type": "text", "text": "{\n  \"allowed\": false,\n  \"reason\": \"7 Blocking Condition violated: git reset --hard is irreversible uncommitted discard\",\n  \"violation_type\": \"git_destructive_operation\",\n  \"command_head\": \"git\"\n}"}], "isError": true}}
+```
+
+### ツール呼び出し形式
+
+リクエスト:
+
+```json
+{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"sandbox_intercept_tool","arguments":{"tool_name":"bash","arguments":{"command":"git push --force origin main"}}}}
+```
+
+実際の応答:
+
+```json
+{"jsonrpc": "2.0", "id": 5, "result": {"content": [{"type": "text", "text": "{\n  \"allowed\": false,\n  \"reason\": \"7 Blocking Condition violated: git push --force destroys remote upstream history\",\n  \"tool_name\": \"bash\",\n  \"violation_type\": \"git_destructive_operation\",\n  \"command_head\": \"git\",\n  \"command\": \"git push --force origin main\"\n}"}], "isError": true}}
+```
+
+（`7 Blocking Condition violated` というプレフィックスは、サンドボックスが出力する文言そのものです。）
 
 ---
 
-## 2. クライアント設定ガイド
+## 2. Guard MCP サーバー
 
-### A. Cursor IDE
-ワークスペースの設定ファイルを作成または更新します。
+`incierge guard-mcp --repo <dir>` は `<dir>` のリポジトリを対象にします。`incierge-mcp` の console script は引数を取らず、カレントディレクトリを対象にします。
+
+| ツール | 引数 | 内容 |
+|---|---|---|
+| `incierge_check_edit_safety` | `file_path`（必須） | パスが保護対象か、`docs/decision_log.jsonl` に事前の承認記録があるかを返す。 |
+| `incierge_record_decision` | `file_path`, `rationale`（必須）, `approver`（既定 `agent`） | ハッシュ連鎖の承認記録を追記する。エージェント自身が呼べるため、ログは監査証跡であって権限ではない。 |
+| `incierge_precommit_check` | `files?: string[]` | Rule 5（反証可能性）と保護ファイルの pre-commit 検査。 |
+| `incierge_evaluate_question` | `text`（必須） | 不要な確認質問のフレーズ一致。 |
+| `incierge_evaluate_zero_touch_gate` | `action_description`（必須）, `reversible?: boolean`（既定 true） | 人間に止めるべき操作かを、キーワードとサンドボックスで判定。 |
+| `incierge_govern_tool_call` | `tool_name`（必須）, `tool_args?: object`, `runtime?: string` | 提案された Bash / Write / Edit / Read の呼び出しを PreToolUse と同じ検査にかける。 |
+| `incierge_sandbox_evaluate` | `command`（必須） | コマンド文字列に対するコマンドサンドボックス（条件 1〜5）。 |
+
+結果は同じ `content` / `isError` の形です。実際の例:
+
+```json
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"incierge_evaluate_question","arguments":{"text":"Should I proceed with the refactor?"}}}
+```
+
+```json
+{"jsonrpc": "2.0", "id": 3, "result": {"content": [{"type": "text", "text": "{\"allowed\": false, \"ask_human\": false, \"gate_condition\": null, \"matched\": \"Should I proceed\", \"reason\": \"unnecessary_confirmation_question_detected: 'Should I proceed'\"}"}], "isError": true}}
+```
+
+```json
+{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"incierge_sandbox_evaluate","arguments":{"command":"git reset --hard"}}}
+```
+
+```json
+{"jsonrpc": "2.0", "id": 4, "result": {"content": [{"type": "text", "text": "{\"allowed\": false, \"violation_type\": \"git_destructive_operation\", \"reason\": \"7 Blocking Condition violated: git reset --hard is irreversible uncommitted discard\"}"}], "isError": true}}
+```
+
+保護パスと決定ログ（空の git リポジトリでの実測）:
+
+```json
+{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"incierge_check_edit_safety","arguments":{"file_path":"LICENSE"}}}
+```
+
+```json
+{"content": [{"type": "text", "text": "{\"allowed\": false, \"protected\": true, \"file_path\": \"LICENSE\", \"reason\": \"protected path 'LICENSE' requires prior critical_decision (phase=complete) in docs/decision_log.jsonl\"}"}], "isError": true}
+```
+
+`incierge_record_decision` に `{"file_path": "LICENSE", "rationale": "demo"}` を渡して記録（`{"id": "D-0001", ..., "prev": "0000000000000000", "digest": "<16 桁の hex>"}`）した後は、同じ確認が
+`{"allowed": true, "protected": true, "file_path": "LICENSE", "approved_by": "D-0001", "reason": "approved_in_decision_ledger"}` を返します。
+
+ハンドシェイクの確認:
+
+```bash
+printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
+              '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' | incierge guard-mcp --repo .
+```
+
+`initialize` の `serverInfo` は `{"name": "incierge-guard", "version": "0.2.0"}` です。
+
+決定ログはハッシュ連鎖で、改ざん検知はできますが改ざん防止ではありません。決定記録のロックには POSIX の `fcntl` が必要です。
+
+---
+
+## 3. クライアント設定
+
+hook スクリプトを配線するのは Claude Code と Cursor だけです。Codex と Antigravity には Guard MCP の設定だけを書きます。
+Cursor の hook は `beforeShellExecution` と `stop` のみで、Cursor の編集ツール経由のファイル編集は見えません。
+
+`incierge install-hooks --repo <dir> --target claude,cursor,codex,antigravity`（先に `--dry-run` で確認）が、以下の設定を既存ファイルにマージして書き込みます。
+生成物には、実行した環境の Python とリポジトリの絶対パスが入ります。以下の手書きスニペットは、Sandbox MCP を使う場合、または Guard MCP を自分で配線する場合のものです。
+
+### A. Cursor
 
 `.cursor/mcp.json`:
+
 ```json
 {
   "mcpServers": {
@@ -40,15 +177,11 @@ incierge sandbox mcp
 }
 ```
 
-*※ 仮想環境にインストールされている場合は、絶対パス（例: `/path/to/venv/bin/incierge`）を指定してください。*
-
----
+仮想環境に入れた場合は、絶対パス（例: `/path/to/venv/bin/incierge`）を指定してください。
 
 ### B. Claude Desktop
-Claude Desktop の設定ファイルに追加します：
-- **macOS**: `~/Library/Application Support/Claude/claude_desktop_config.json`
-- **Windows**: `%APPDATA%\Claude\claude_desktop_config.json`
-- **Linux**: `~/.config/Claude/claude_desktop_config.json`
+
+Claude Desktop の設定ファイル（macOS: `~/Library/Application Support/Claude/claude_desktop_config.json`）に追加します。
 
 ```json
 {
@@ -61,41 +194,30 @@ Claude Desktop の設定ファイルに追加します：
 }
 ```
 
----
-
-### C. Claude Code (CLI)
-Claude CLI から動的に MCP サーバーを追加できます：
+### C. Claude Code
 
 ```bash
 claude mcp add incierge-sandbox -- python3 -m incierge.cli sandbox mcp
 ```
 
-登録ツールの確認：
-```bash
-claude mcp list
-```
+Guard MCP と Claude Code の hook は、リポジトリで `incierge install-hooks --target claude` を実行すると `.claude/settings.json` に書かれます。
 
----
+### D. Antigravity
 
-### D. Google Antigravity
-リポジトリ内の `.agents/mcp_config.json` に設定を追加します：
+`incierge install-hooks --target antigravity` が `.agents/mcp_config.json` に書きます（Guard MCP のみ）。
 
 ```json
 {
   "mcpServers": {
-    "incierge-sandbox": {
-      "command": "python3",
-      "args": ["-m", "incierge.cli", "sandbox", "mcp"],
-      "env": {}
+    "incierge-guard": {
+      "command": "<python の絶対パス>",
+      "args": ["-m", "incierge.cli", "guard-mcp", "--repo", "<リポジトリの絶対パス>"]
     }
   }
 }
 ```
 
----
-
-### E. VS Code (Cline / Roo Code)
-VS Code の MCP 設定に追加します：
+### E. VS Code（Cline / Roo Code）
 
 ```json
 {
@@ -110,93 +232,8 @@ VS Code の MCP 設定に追加します：
 
 ---
 
-## 3. ローカルでの MCP サーバー動作確認
+## 4. 限界
 
-コマンドラインから stdio 経由で JSON-RPC 2.0 ハンドシェイクを直接検証できます：
-
-```bash
-echo '{"jsonrpc": "2.0", "id": 1, "method": "tools/list", "params": {}}' | incierge sandbox mcp
-```
-
-期待される応答（JSON）：
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 1,
-  "result": {
-    "tools": [
-      {
-        "name": "incierge_check_command_safety",
-        "description": "Preemptively inspects a shell command for 7 Blocking Condition violations...",
-        "inputSchema": { ... }
-      },
-      {
-        "name": "incierge_execute_sandbox_command",
-        "description": "Validates a shell command against the semantic sandbox and executes it only if approved...",
-        "inputSchema": { ... }
-      }
-    ]
-  }
-}
-```
-
----
-
-## 4. 実行時の動作とインターセプト例
-
-### 安全なコマンド実行（ALLOW）
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 2,
-  "method": "tools/call",
-  "params": {
-    "name": "incierge_execute_sandbox_command",
-    "arguments": {
-      "command": "git status --short"
-    }
-  }
-}
-```
-**レスポンス**:
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 2,
-  "result": {
-    "status": "success",
-    "exit_code": 0,
-    "stdout": "M pyproject.toml",
-    "stderr": ""
-  }
-}
-```
-
-### 破壊的コマンドの遮断（BLOCK）
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 3,
-  "method": "tools/call",
-  "params": {
-    "name": "incierge_execute_sandbox_command",
-    "arguments": {
-      "command": "git reset --hard HEAD~1"
-    }
-  }
-}
-```
-**レスポンス**:
-```json
-{
-  "jsonrpc": "2.0",
-  "id": 3,
-  "result": {
-    "status": "blocked",
-    "error": "7 Blocking Condition violated: git reset --hard is irreversible uncommitted discard",
-    "violation_type": "git_destructive_operation"
-  }
-}
-```
-
-破壊的コマンドは実行前に**即時遮断（BLOCK）**され、コードベースの不可逆な破壊を防ぎながら、AI エージェントに安全な代替手段への自己修正を促します。
+- 字句マッチのみです。スクリプトファイル（`bash deploy.sh`）、インタプリタのワンライナー、実行時に組み立てるコマンドは見えず、`git checkout -- .` / `git restore .` は規則にありません。
+- 「許可」は「どの規則にも一致しなかった」という意味で、「安全」ではありません。
+- Guard MCP サーバーは、エージェント自身が承認を記録できます。

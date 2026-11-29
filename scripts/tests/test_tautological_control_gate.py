@@ -4,7 +4,7 @@
 
   A. **陽性**: 恒真の対照を 1 本作ると発火する
   B. **偽陽性**: 正しい対照では発火しない
-  C. **鍵不能**: 対照ファイルを列挙できなければ rc=2 (F-097)
+  C. **鍵不能**: 対照ファイルを列挙できなければ rc=2
   D. 例外は path 集合 ratchet (件数比較へ戻っていない)
   E. gate が pre-commit に配線されている (advisory でない)
 """
@@ -77,7 +77,7 @@ with tempfile.TemporaryDirectory() as tmp:
           len(rb["findings"]) != len(rg["findings"]),
           f'{len(rb["findings"])} vs {len(rg["findings"])}')
 
-print("== C. F-097: 鍵が引けない時 ==")
+print("== C. 鍵が引けない時 ==")
 with tempfile.TemporaryDirectory() as tmp:
     rep = G.audit(pathlib.Path(tmp))       # 対照ファイルが 1 本も無い
     check("C1 列挙できなければ measurable=false", rep["measurable"] is False, str(rep)[:120])

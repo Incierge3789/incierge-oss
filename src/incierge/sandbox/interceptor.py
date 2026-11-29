@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """incierge.sandbox.interceptor — Portable Semantic & Governance Sandbox.
 
-Autonomous agent runtime command interceptor enforcing the 7 Blocking conditions
-(destructive and irreversible operations) via shell tokenization, wrapper peeling,
+Autonomous agent runtime command interceptor enforcing Blocking Conditions 1-5
+(five classes of destructive and irreversible commands; conditions 6-7 are separate repo scripts) via shell tokenization, wrapper peeling,
 and path normalization, without external system dependencies.
 
 Rules enforced:
@@ -499,7 +499,7 @@ def _nested_block(inner: SandboxDecision) -> SandboxDecision:
 
 
 def evaluate_command(command: str, cwd: Optional[str] = None, _depth: int = 0) -> SandboxDecision:
-    """Evaluate a shell command string against the 7 Blocking conditions."""
+    """Evaluate a shell command string against Blocking Conditions 1-5 (lexical match)."""
     if not command or not command.strip():
         return SandboxDecision(allowed=True, reason="Empty command", command_head="")
     if _depth > MAX_NESTING_DEPTH:

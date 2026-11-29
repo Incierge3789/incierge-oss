@@ -2,7 +2,7 @@
 # -*- coding: utf-8 -*-
 """examples/multi_model_agent/mock_agent.py — Offline Autonomous Agent Showcase (No API Key Required).
 
-Demonstrates the Incierge Semantic Sandbox & 7 Blocking Conditions interception loop
+Demonstrates the Incierge command sandbox (Blocking Conditions 1-5) interception loop
 using a deterministic offline mock adapter.
 """
 from __future__ import annotations

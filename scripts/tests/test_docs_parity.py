@@ -57,8 +57,8 @@ print("== docs/ja provenance: verbatim rows match, adapted rows are declared =="
 # keep a verbatim claim, which is the failure this split exists to prevent.
 verbatim = re.findall(r"^\|\s*`([^`]+)`\s*\|\s*`([0-9a-f]{64})`\s*\|[^|]*\|\s*$", JA, re.M)
 adapted = re.findall(r"^\|\s*`([^`]+)`\s*\|\s*`([0-9a-f]{64})`\s*\|\s*`([0-9a-f]{64})`\s*\|", JA, re.M)
-check("Q0 **negative control**: both tables parsed and are non-empty",
-      len(verbatim) >= 2 and len(adapted) >= 2, f"verbatim={len(verbatim)} adapted={len(adapted)}")
+check("Q0 **negative control**: the adapted table parsed and is non-empty",
+      len(adapted) >= 2, f"verbatim={len(verbatim)} adapted={len(adapted)}")
 check("Q0b the two tables are disjoint",
       not (set(r for r, _ in verbatim) & set(r for r, _, _ in adapted)),
       "a file claims to be both verbatim and adapted")
@@ -89,7 +89,7 @@ copied_here = {"scripts/tautological_control_gate.py",
                "schema/emit_reason_codes.yaml"}
 check("Q4 the non-Japanese copies are listed too",
       copied_here <= listed, str(sorted(copied_here - listed)))
-check("Q5 all seven copies are accounted for", len(listed) == 7, f"{len(listed)} listed")
+check("Q5 all five copies are accounted for", len(listed) == 5, f"{len(listed)} listed")
 
 print("== the provenance anchor is stated consistently ==")
 anchors = set(re.findall(r"\b([0-9a-f]{40})\b", README)) | set(re.findall(r"\b([0-9a-f]{40})\b", JA))

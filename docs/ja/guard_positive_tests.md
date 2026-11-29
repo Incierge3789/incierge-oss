@@ -41,9 +41,9 @@
 | burn_population_rate: rc=3（走査対象が空）/ rc=4（TRIGGER 0 件） | 実データを退避すれば試せるが未実施 |
 | triage / locate: root 不在 (rc=2) | 軽微。未実施 |
 
-## 追記（2026-08-09 / S009 Verify。arm-F 検査器の赤側対照）
+## 追記（2026-08-09 / Verify。arm-F 検査器の赤側対照）
 
-> S027 教訓「検査器には偽陽性の対照も要る」の適用。緑の記録だけだった点は
+> 過去の教訓「検査器には偽陽性の対照も要る」の適用。緑の記録だけだった点は
 > Review 周1 P2 が指摘 (対照実験の未実施・未記録)。以下は本 sprint で実測した赤側。
 
 | ガード | 発火の確認 | 方法 |
@@ -54,7 +54,7 @@
 | build_measurement_package: pin 済み doc の事後改変 | ✅ rc=1 | 実運用で発火（prereg への Review 追記後、旧 package の `--verify` が mismatch 1 を返した — 「黙って変えられない」が実際に働いた実例） |
 | run_armf_eval: evidence md の内容が変わる上書き | ✅ rc=4 | `--force` なし再実行で拒否（fail(4) 経路） |
 
-### 同日追記 (S011。計器① selfsim_probe — 自動検査 `test_selfsim_probe.py` 9 本)
+### 同日追記 (計器① selfsim_probe — 自動検査 `test_selfsim_probe.py` 9 本)
 
 | ガード | 発火の確認 | 方法 |
 |---|---|---|

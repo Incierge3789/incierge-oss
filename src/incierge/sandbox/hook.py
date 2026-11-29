@@ -3,7 +3,7 @@
 """incierge.sandbox.hook — Agent pre-tool execution hook for semantic sandboxing.
 
 Intercepts tool execution requests in agent loops before invocation to prevent
-destructive shell operations violating the 7 Blocking conditions.
+destructive shell operations in the five command classes of Blocking Conditions 1-5.
 """
 from __future__ import annotations
 

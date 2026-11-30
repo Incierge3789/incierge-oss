@@ -71,12 +71,12 @@ jobs:
             plat: manylinux2014_aarch64
             setup_musl: true
             native_exec: true
-          - os: macos-14
+          - os: macos-latest
             rust_target: aarch64-apple-darwin
             plat: macosx_11_0_arm64
             setup_musl: false
             native_exec: true
-          - os: macos-14
+          - os: macos-latest
             rust_target: x86_64-apple-darwin
             plat: macosx_10_12_x86_64
             setup_musl: false

@@ -9,8 +9,8 @@ permissions:
   contents: read
 
 jobs:
-  build:
-    name: Build & Verify Cleanroom Distributions
+  verify-and-universal:
+    name: Verify Gates & Build Universal Fallback
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
@@ -35,25 +35,130 @@ jobs:
 
       - name: Install build toolchain
         run: |
-          python3 -m pip install --upgrade pip build twine
+          python3 -m pip install --upgrade pip build twine wheel
 
-      - name: Build sdist and wheel
+      - name: Build sdist and universal pure-Python fallback wheel
+        env:
+          INCIERGE_PURE_PYTHON_WHEEL: "1"
         run: |
-          python3 -m build
+          python3 -m build --outdir dist
 
-      - name: Verify distribution archives
+      - name: Verify universal distribution archives
         run: |
           python3 -m twine check dist/*
 
-      - name: Upload distribution artifacts
+      - name: Upload universal distributions
         uses: actions/upload-artifact@v4
         with:
-          name: python-package-distributions
-          path: dist/
+          name: dist-universal
+          path: dist/*
+
+  build-native-wheels:
+    name: "Build Native Rust Wheel (${{ matrix.plat }})"
+    needs: [verify-and-universal]
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: ubuntu-latest
+            rust_target: x86_64-unknown-linux-musl
+            plat: manylinux2014_x86_64
+            setup_musl: true
+            native_exec: true
+          - os: ubuntu-24.04-arm
+            rust_target: aarch64-unknown-linux-musl
+            plat: manylinux2014_aarch64
+            setup_musl: true
+            native_exec: true
+          - os: macos-14
+            rust_target: aarch64-apple-darwin
+            plat: macosx_11_0_arm64
+            setup_musl: false
+            native_exec: true
+          - os: macos-14
+            rust_target: x86_64-apple-darwin
+            plat: macosx_10_12_x86_64
+            setup_musl: false
+            native_exec: false
+          - os: windows-latest
+            rust_target: x86_64-pc-windows-msvc
+            plat: win_amd64
+            setup_musl: false
+            native_exec: true
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install musl toolchain on Linux
+        if: matrix.setup_musl
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y musl-tools
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.rust_target }}
+
+      - name: Install Python build toolchain
+        run: |
+          python -m pip install --upgrade pip build twine wheel
+
+      - name: Build platform wheel with bundled incierge-kernel
+        env:
+          INCIERGE_REQUIRE_RUST_KERNEL: "1"
+          INCIERGE_CARGO_TARGET: ${{ matrix.rust_target }}
+          INCIERGE_WHEEL_PLAT_NAME: ${{ matrix.plat }}
+          MACOSX_DEPLOYMENT_TARGET: "10.12"
+        run: |
+          python -m build --wheel --outdir dist
+          python -m twine check dist/*
+
+      - name: Verify bundled Rust kernel inside wheel
+        shell: bash
+        env:
+          NATIVE_EXEC: ${{ matrix.native_exec }}
+        run: |
+          python - <<'PY'
+          import json, os, pathlib, subprocess, sys, tempfile, zipfile
+          wheels = list(pathlib.Path("dist").glob("*.whl"))
+          assert len(wheels) == 1, f"expected 1 wheel, got {wheels}"
+          whl = wheels[0]
+          with zipfile.ZipFile(whl) as zf:
+              bins = [n for n in zf.namelist() if n.startswith("incierge/_bin/incierge-kernel")]
+              assert bins, f"missing bundled incierge-kernel in {whl.name}: {zf.namelist()}"
+              meta = next(n for n in zf.namelist() if n.endswith(".dist-info/METADATA"))
+              mtext = zf.read(meta).decode("utf-8")
+              assert "not published on PyPI" not in mtext, "stale PyPI disclaimer in METADATA"
+          if os.environ.get("NATIVE_EXEC") == "true":
+              with tempfile.TemporaryDirectory() as td:
+                  venv = pathlib.Path(td) / "venv"
+                  subprocess.check_call([sys.executable, "-m", "venv", str(venv)])
+                  vpy = venv / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+                  subprocess.check_call([str(vpy), "-m", "pip", "install", "--no-deps", str(whl)])
+                  out = subprocess.check_output([str(vpy), "-m", "incierge.cli", "kernel", "status"], text=True)
+                  st = json.loads(out)
+                  assert st["active_backend"] == "rust_native", f"expected rust_native, got {st}"
+                  assert st["wheel_bundled_binary"] is True, f"expected wheel_bundled_binary=True, got {st}"
+                  print("Verified native wheel rust_native:", whl.name, st)
+          PY
+
+      - name: Upload platform wheel
+        uses: actions/upload-artifact@v4
+        with:
+          name: dist-${{ matrix.plat }}
+          path: dist/*.whl
 
   publish-to-pypi:
     name: Publish to PyPI via Trusted Publishing (OIDC)
-    needs: [build]
+    needs: [verify-and-universal, build-native-wheels]
     runs-on: ubuntu-latest
     environment:
       name: pypi
@@ -62,11 +167,16 @@ jobs:
       id-token: write
 
     steps:
-      - name: Download distribution artifacts
+      - name: Download all distribution artifacts
         uses: actions/download-artifact@v4
         with:
-          name: python-package-distributions
+          pattern: dist-*
           path: dist/
+          merge-multiple: true
+
+      - name: List distribution files to publish
+        run: |
+          ls -la dist/
 
       - name: Publish package distribution to PyPI
         uses: pypa/gh-action-pypi-publish@release/v1

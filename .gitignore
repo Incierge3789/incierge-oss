@@ -40,5 +40,6 @@ venv/
 dist/
 build/
 target/
+src/incierge/_bin/
 .incierge/
 *.egg-info/

@@ -19,12 +19,30 @@ from typing import Any, Dict, Optional
 from incierge.loop.engine import diff_compute, mahoraga_scan
 
 
+def _bundled_kernel_candidate() -> pathlib.Path:
+    exe_name = "incierge-kernel.exe" if os.name == "nt" else "incierge-kernel"
+    return pathlib.Path(__file__).resolve().parent.parent / "_bin" / exe_name
+
+
+def _ensure_executable(path: pathlib.Path) -> bool:
+    if not path.is_file():
+        return False
+    if os.access(path, os.X_OK):
+        return True
+    if os.name != "nt":
+        try:
+            path.chmod(path.stat().st_mode | 0o111)
+        except OSError:
+            return False
+    return os.access(path, os.X_OK)
+
+
 def find_rust_kernel_binary(repo_root: Optional[pathlib.Path] = None) -> Optional[pathlib.Path]:
-    """Locate a compiled `incierge-kernel`: `INCIERGE_KERNEL_BIN`, else `target/` or `.incierge/bin/` of the repo."""
+    """Locate a compiled `incierge-kernel`: `INCIERGE_KERNEL_BIN`, bundled wheel `_bin/`, else repo `target/` or `.incierge/bin/`."""
     env_bin = os.environ.get("INCIERGE_KERNEL_BIN", "").strip()
     if env_bin:
         p = pathlib.Path(env_bin)
-        if p.is_file() and os.access(p, os.X_OK):
+        if _ensure_executable(p):
             return p
 
     roots = []
@@ -42,8 +60,12 @@ def find_rust_kernel_binary(repo_root: Optional[pathlib.Path] = None) -> Optiona
             pathlib.Path(".incierge") / "bin" / exe_name,
         ):
             cand = r / rel
-            if cand.is_file() and os.access(cand, os.X_OK):
+            if _ensure_executable(cand):
                 return cand
+
+    bundled = _bundled_kernel_candidate()
+    if _ensure_executable(bundled):
+        return bundled
 
     # Deliberately no PATH lookup: another program may be installed under the same name,
     # and running it with these arguments would not be this kernel.
@@ -54,10 +76,12 @@ def kernel_status(repo_root: Optional[pathlib.Path] = None) -> Dict[str, Any]:
     root = (repo_root or pathlib.Path(__file__).resolve().parents[3]).resolve()
     manifest = root / "crates" / "incierge-kernel" / "Cargo.toml"
     cargo_bin = shutil.which("cargo")
+    bundled = _bundled_kernel_candidate()
     bin_path = find_rust_kernel_binary(root)
     return {
         "active_backend": "rust_native" if bin_path else "python_stdlib_fallback",
         "rust_binary": str(bin_path) if bin_path else None,
+        "wheel_bundled_binary": bundled.is_file(),
         "cargo_available": bool(cargo_bin),
         "crate_manifest_present": manifest.is_file(),
     }

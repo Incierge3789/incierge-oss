@@ -6,6 +6,29 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Until 1
 a minor version may contain breaking changes; they are listed under **Changed** or
 **Removed** with the migration step.
 
+## [0.2.1] - 2026-11-30
+
+Aligns PyPI distribution metadata with the live PyPI package and ships precompiled native Rust
+`incierge-kernel` binaries inside platform-specific PyPI wheels alongside the universal pure-Python
+fallback wheel and Rust-source-complete `sdist`.
+
+### Added
+- Native platform wheels (`macosx_11_0_arm64`, `macosx_10_12_x86_64`, `manylinux2014_x86_64`,
+  `manylinux2014_aarch64`, `win_amd64`) bundling the compiled `incierge-kernel` executable at
+  `incierge/_bin/incierge-kernel` (`Requires-Dist` remains empty; zero Python runtime dependencies).
+  `pip install incierge` on supported platforms activates `active_backend: "rust_native"` out of
+  the box without requiring a local `cargo` toolchain, while unsupported platforms automatically
+  fall back to the `py3-none-any` wheel (`python_stdlib_fallback`).
+- `MANIFEST.in` including `Cargo.toml`, `Cargo.lock`, and `crates/incierge-kernel/` in the source
+  distribution (`sdist`), plus `[project.urls]` (`Homepage`, `Repository`, `Documentation`,
+  `Changelog`, `Issues`) in `pyproject.toml`.
+
+### Fixed
+- PyPI project description (`METADATA` rendered from `README.md`): removed stale pre-publication
+  `"It is not published on PyPI"` wording that remained in the `0.2.0` archive built prior to
+  initial PyPI registration, and added a distribution gate check in `scripts/verify_distribution.py`
+  so stale `"not on PyPI"` text cannot ship again.
+
 ## [0.2.0] - 2026-11-29
 
 Adds a capacity planner, a review-admission check, a runtime hook chain, a Guard MCP server,
@@ -131,5 +154,6 @@ dependencies for running AI coding agents under explicit, machine-checked bounda
   spellings such as `.git/`, `.git/*`, `${HOME}/`). See
   [`docs/security/assessment-v0.1.0.md`](docs/security/assessment-v0.1.0.md).
 
+[0.2.1]: https://github.com/Incierge3789/incierge-oss/releases/tag/v0.2.1
 [0.2.0]: https://github.com/Incierge3789/incierge-oss/releases/tag/v0.2.0
 [0.1.0]: https://github.com/Incierge3789/incierge-oss/releases/tag/v0.1.0

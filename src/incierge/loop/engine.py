@@ -26,6 +26,7 @@ import json
 import os
 import pathlib
 import secrets
+import shutil
 import subprocess
 import time
 from dataclasses import asdict, dataclass, field
@@ -270,6 +271,23 @@ def verify_dispatch_token(
     return {"valid": True, "reason": "authorized"}
 
 
+def _run_shell_command(cmd: str, cwd: pathlib.Path, timeout_sec: float) -> subprocess.CompletedProcess[str]:
+    """Run probe/verification command via POSIX `sh -c` when available, or native `cmd /C` on bare Windows."""
+    if os.name == "nt":
+        force_cmd = os.environ.get("INCIERGE_WINDOWS_NATIVE_CMD") == "1"
+        sh_bin = None if force_cmd else shutil.which("sh")
+        argv = [sh_bin, "-c", cmd] if sh_bin else ["cmd", "/C", cmd]
+    else:
+        argv = ["sh", "-c", cmd]
+    return subprocess.run(
+        argv,
+        cwd=str(cwd),
+        capture_output=True,
+        text=True,
+        timeout=timeout_sec,
+    )
+
+
 def diff_compute(
     repo_root: pathlib.Path,
     conditions_path: Optional[pathlib.Path] = None,
@@ -311,14 +329,7 @@ def diff_compute(
 
         if run_probes and probe_cmd:
             try:
-                proc = subprocess.run(
-                    probe_cmd,
-                    shell=True,
-                    cwd=str(root),
-                    capture_output=True,
-                    text=True,
-                    timeout=probe_timeout_sec,
-                )
+                proc = _run_shell_command(probe_cmd, root, probe_timeout_sec)
                 if proc.returncode == 0:
                     satisfied_n += 1
                     continue
@@ -584,22 +595,8 @@ def mahoraga_verify_class(
     - `negative_control_cmd` MUST exit zero (proving clean state passes without false positives).
     """
     root = repo_root.resolve()
-    pos = subprocess.run(
-        positive_control_cmd,
-        shell=True,
-        cwd=str(root),
-        capture_output=True,
-        text=True,
-        timeout=timeout_sec,
-    )
-    neg = subprocess.run(
-        negative_control_cmd,
-        shell=True,
-        cwd=str(root),
-        capture_output=True,
-        text=True,
-        timeout=timeout_sec,
-    )
+    pos = _run_shell_command(positive_control_cmd, root, timeout_sec)
+    neg = _run_shell_command(negative_control_cmd, root, timeout_sec)
     pos_ok = pos.returncode != 0
     neg_ok = neg.returncode == 0
     both_ok = pos_ok and neg_ok

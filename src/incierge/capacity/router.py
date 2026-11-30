@@ -125,14 +125,39 @@ def compute_dynamic_concurrency(ram_gb: int, cpu_cores: int, available_ram_mb: i
 
 
 def detect_local_terrain(node_id: str = "local-host", active_sessions: int = 0) -> NodePhysicalTerrain:
-    """Measure local host CPU/RAM using standard library / POSIX calls without external packages."""
+    """Measure local host CPU/RAM using standard library OS calls (macOS, Linux, Windows)."""
     cpu_cores = os.cpu_count() or 4
     ram_gb = 16
+    avail_override_mb: Optional[int] = None
     if sys.platform == "darwin":
         try:
             out = subprocess.check_output(["sysctl", "-n", "hw.memsize"], text=True, timeout=2.0).strip()
             ram_gb = max(4, int(out) // (1024 ** 3))
         except (OSError, subprocess.SubprocessError, ValueError):
+            ram_gb = 16
+    elif sys.platform == "win32":
+        try:
+            import ctypes
+
+            class _MEMORYSTATUSEX(ctypes.Structure):
+                _fields_ = [
+                    ("dwLength", ctypes.c_ulong),
+                    ("dwMemoryLoad", ctypes.c_ulong),
+                    ("ullTotalPhys", ctypes.c_ulonglong),
+                    ("ullAvailPhys", ctypes.c_ulonglong),
+                    ("ullTotalPageFile", ctypes.c_ulonglong),
+                    ("ullAvailPageFile", ctypes.c_ulonglong),
+                    ("ullTotalVirtual", ctypes.c_ulonglong),
+                    ("ullAvailVirtual", ctypes.c_ulonglong),
+                    ("ullAvailExtendedVirtual", ctypes.c_ulonglong),
+                ]
+
+            mem = _MEMORYSTATUSEX()
+            mem.dwLength = ctypes.sizeof(_MEMORYSTATUSEX)
+            if ctypes.windll.kernel32.GlobalMemoryStatusEx(ctypes.byref(mem)):  # type: ignore[attr-defined]
+                ram_gb = max(4, int(mem.ullTotalPhys // (1024 ** 3)))
+                avail_override_mb = max(2048, int(mem.ullAvailPhys // (1024 * 1024)))
+        except Exception:
             ram_gb = 16
     elif os.path.exists("/proc/meminfo"):
         try:
@@ -145,7 +170,7 @@ def detect_local_terrain(node_id: str = "local-host", active_sessions: int = 0) 
         except (OSError, ValueError):
             ram_gb = 16
 
-    available_ram_mb = max(2048, int(ram_gb * 1024 * 0.65))
+    available_ram_mb = avail_override_mb if avail_override_mb is not None else max(2048, int(ram_gb * 1024 * 0.65))
     max_conc = compute_dynamic_concurrency(ram_gb, cpu_cores, available_ram_mb)
     return NodePhysicalTerrain(
         node_id=node_id,

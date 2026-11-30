@@ -23,6 +23,20 @@ def git_process_running() -> bool:
     Used before reclaiming a lock whose holder is unknown. Not being able to tell counts as
     "running": the safe mistake is to wait, not to delete a lock git may still own.
     """
+    if os.name == "nt":
+        try:
+            res = subprocess.run(
+                ["tasklist", "/FI", "IMAGENAME eq git.exe", "/NH"],
+                capture_output=True,
+                text=True,
+                timeout=3.0,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return True
+        if res.returncode != 0:
+            return True
+        return "git.exe" in res.stdout.lower()
+
     try:
         res = subprocess.run(["pgrep", "-x", "git"], capture_output=True, text=True, timeout=2.0)
     except (OSError, subprocess.TimeoutExpired):
@@ -91,6 +105,21 @@ class GitLockBroker:
         """Verify whether a PID is currently alive."""
         if pid <= 0:
             return False
+        if os.name == "nt":
+            try:
+                import ctypes
+
+                handle = ctypes.windll.kernel32.OpenProcess(0x1000, False, int(pid))  # type: ignore[attr-defined]
+                if not handle:
+                    return ctypes.windll.kernel32.GetLastError() == 5  # type: ignore[attr-defined]
+                try:
+                    code = ctypes.c_ulong(0)
+                    ok = ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(code))  # type: ignore[attr-defined]
+                    return bool(ok) and code.value == 259
+                finally:
+                    ctypes.windll.kernel32.CloseHandle(handle)  # type: ignore[attr-defined]
+            except Exception:
+                return False
         try:
             os.kill(pid, 0)
             return True

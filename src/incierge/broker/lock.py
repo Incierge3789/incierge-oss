@@ -23,6 +23,20 @@ def git_process_running() -> bool:
     Used before reclaiming a lock whose holder is unknown. Not being able to tell counts as
     "running": the safe mistake is to wait, not to delete a lock git may still own.
     """
+    if os.name == "nt":
+        try:
+            res = subprocess.run(
+                ["tasklist", "/FI", "IMAGENAME eq git.exe", "/NH"],
+                capture_output=True,
+                text=True,
+                timeout=3.0,
+            )
+        except (OSError, subprocess.TimeoutExpired):
+            return True
+        if res.returncode != 0:
+            return True
+        return "git.exe" in res.stdout.lower()
+
     try:
         res = subprocess.run(["pgrep", "-x", "git"], capture_output=True, text=True, timeout=2.0)
     except (OSError, subprocess.TimeoutExpired):
@@ -165,6 +179,26 @@ class GitLockBroker:
     def _is_pid_alive(self, pid: Optional[int]) -> bool:
         if pid is None or pid <= 0:
             return False
+        if os.name == "nt":
+            try:
+                import ctypes
+
+                PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+                STILL_ACTIVE = 259
+                handle = ctypes.windll.kernel32.OpenProcess(  # type: ignore[attr-defined]
+                    PROCESS_QUERY_LIMITED_INFORMATION, False, int(pid)
+                )
+                if not handle:
+                    err = ctypes.windll.kernel32.GetLastError()  # type: ignore[attr-defined]
+                    return err == 5  # ERROR_ACCESS_DENIED => process exists under another user
+                try:
+                    exit_code = ctypes.c_ulong(0)
+                    ok = ctypes.windll.kernel32.GetExitCodeProcess(handle, ctypes.byref(exit_code))  # type: ignore[attr-defined]
+                    return bool(ok) and exit_code.value == STILL_ACTIVE
+                finally:
+                    ctypes.windll.kernel32.CloseHandle(handle)  # type: ignore[attr-defined]
+            except Exception:
+                return False
         try:
             os.kill(pid, 0)
             return True

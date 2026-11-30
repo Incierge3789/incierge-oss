@@ -67,11 +67,38 @@ pub struct MahoragaScanReport {
 /// How long a condition probe may run before it is reported as `unmeasurable`.
 const PROBE_TIMEOUT: Duration = Duration::from_secs(15);
 
-/// Run `sh -c cmd` in `dir`, killing it after `timeout`. `Err` carries the `unmeasurable` reason.
+#[cfg(windows)]
+fn has_posix_sh_on_path() -> bool {
+    std::env::var_os("PATH")
+        .map(|paths| std::env::split_paths(&paths).any(|p| p.join("sh.exe").is_file()))
+        .unwrap_or(false)
+}
+
+/// Run `cmd` in `dir` (`sh -c` on Unix or Windows with Git Bash; native `cmd /C` on bare Windows),
+/// killing it after `timeout`. `Err` carries the `unmeasurable` reason.
 fn run_probe(cmd: &str, dir: &Path, timeout: Duration) -> Result<std::process::Output, String> {
-    let mut child = Command::new("sh")
-        .arg("-c")
-        .arg(cmd)
+    #[cfg(not(windows))]
+    let mut builder = {
+        let mut b = Command::new("sh");
+        b.arg("-c").arg(cmd);
+        b
+    };
+
+    #[cfg(windows)]
+    let mut builder = {
+        let force_cmd = std::env::var("INCIERGE_WINDOWS_NATIVE_CMD").as_deref() == Ok("1");
+        if !force_cmd && has_posix_sh_on_path() {
+            let mut b = Command::new("sh");
+            b.arg("-c").arg(cmd);
+            b
+        } else {
+            let mut b = Command::new("cmd");
+            b.arg("/C").arg(cmd);
+            b
+        }
+    };
+
+    let mut child = builder
         .current_dir(dir)
         .stdin(Stdio::null())
         .stdout(Stdio::piped())

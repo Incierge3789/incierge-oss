@@ -23,6 +23,7 @@ import dataclasses
 import json
 import os
 import pathlib
+import shutil
 import subprocess
 import sys
 from typing import List, Optional
@@ -90,11 +91,22 @@ PURPOSE_TEMPLATE = """# Project Purpose Canon
 - Pass criterion: Non-gate human hand-back numerator == 0 (binary).
 """
 
-INITIAL_CONDITION_LINE = (
-    '{"condition_id":"OC-BOOTSTRAP-001","title":"Repository baseline doctrine exists",'
-    '"side":"self","risk":"Low","probe_cmd":"test -f .agents/rules/00-incierge-doctrine.md",'
-    '"write_files":[".agents/rules/00-incierge-doctrine.md"],"engine_lane":"main"}\n'
-)
+def _initial_condition_line() -> str:
+    probe = (
+        "if exist .agents\\rules\\00-incierge-doctrine.md (exit 0) else (exit 1)"
+        if os.name == "nt" and not shutil.which("sh")
+        else "test -f .agents/rules/00-incierge-doctrine.md"
+    )
+    row = {
+        "condition_id": "OC-BOOTSTRAP-001",
+        "title": "Repository baseline doctrine exists",
+        "side": "self",
+        "risk": "Low",
+        "probe_cmd": probe,
+        "write_files": [".agents/rules/00-incierge-doctrine.md"],
+        "engine_lane": "main",
+    }
+    return json.dumps(row, separators=(",", ":")) + "\n"
 
 
 def cmd_init(args: argparse.Namespace) -> int:
@@ -122,7 +134,7 @@ def cmd_init(args: argparse.Namespace) -> int:
         cond_file = target_dir / "docs" / "outcome_contracts" / "conditions.jsonl"
         cond_file.parent.mkdir(parents=True, exist_ok=True)
         if not cond_file.exists() or args.force:
-            cond_file.write_text(INITIAL_CONDITION_LINE, encoding="utf-8")
+            cond_file.write_text(_initial_condition_line(), encoding="utf-8")
             print(f"  + Created {cond_file.relative_to(target_dir)}")
 
         obs_file = target_dir / "docs" / "observations.jsonl"

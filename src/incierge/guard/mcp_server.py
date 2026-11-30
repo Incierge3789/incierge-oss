@@ -14,6 +14,7 @@ to Claude Code, Cursor, Codex, Antigravity, and local agents over stdio:
 """
 from __future__ import annotations
 
+import contextlib
 import datetime as dt
 import hashlib
 import json
@@ -21,12 +22,18 @@ import os
 import pathlib
 import re
 import sys
-from typing import Any, Dict, List, Optional, Sequence, TextIO
+import time
+from typing import Any, Dict, Iterator, List, Optional, Sequence, TextIO
 
-try:  # POSIX only; the rest of this module works without it
+try:  # POSIX file locking
     import fcntl
 except ImportError:  # pragma: no cover - exercised on Windows
     fcntl = None  # type: ignore[assignment]
+
+try:  # Windows native file locking
+    import msvcrt
+except ImportError:  # pragma: no cover - exercised on POSIX
+    msvcrt = None  # type: ignore[assignment]
 
 from incierge.gate.selfcheck import check_precommit
 from incierge.sandbox.interceptor import evaluate_command
@@ -104,7 +111,7 @@ def _normalize_rel_path(repo_root: pathlib.Path, file_path: str) -> str:
 
 
 def is_protected_path(rel_path: str) -> bool:
-    norm = rel_path.strip().lstrip("./")
+    norm = rel_path.replace("\\", "/").strip().lstrip("./")
     for prefix in PROTECTED_PATH_PREFIXES:
         if prefix.endswith("/"):
             if norm.startswith(prefix) or norm == prefix.rstrip("/"):
@@ -156,46 +163,82 @@ def verify_decision_hash_chain(ledger_path: pathlib.Path) -> Dict[str, Any]:
     return {"valid": True, "exists": True, "count": len(records), "head_digest": expected_prev}
 
 
+@contextlib.contextmanager
+def _exclusive_file_lock(lock_path: pathlib.Path, timeout_sec: float = 10.0) -> Iterator[None]:
+    """Acquire an OS-level exclusive lock via `fcntl` (POSIX) or `msvcrt` (Windows)."""
+    if fcntl is None and msvcrt is None:
+        raise RuntimeError(
+            "append_decision_record needs OS file locking (POSIX fcntl or Windows msvcrt), which this platform lacks"
+        )
+    fd = os.open(str(lock_path), os.O_RDWR | os.O_CREAT, 0o644)
+    try:
+        if fcntl is not None:
+            fcntl.flock(fd, fcntl.LOCK_EX)
+            try:
+                yield
+            finally:
+                fcntl.flock(fd, fcntl.LOCK_UN)
+        else:
+            assert msvcrt is not None
+            if os.fstat(fd).st_size == 0:
+                os.write(fd, b"0")
+            deadline = time.monotonic() + max(0.5, timeout_sec)
+            while True:
+                os.lseek(fd, 0, os.SEEK_SET)
+                try:
+                    msvcrt.locking(fd, msvcrt.LK_NBLCK, 1)  # type: ignore[attr-defined]
+                    break
+                except OSError:
+                    if time.monotonic() >= deadline:
+                        raise TimeoutError(f"Timed out acquiring Windows file lock: {lock_path}")
+                    time.sleep(0.05)
+            try:
+                yield
+            finally:
+                os.lseek(fd, 0, os.SEEK_SET)
+                msvcrt.locking(fd, msvcrt.LK_UNLCK, 1)  # type: ignore[attr-defined]
+    finally:
+        os.close(fd)
+
+
 def append_decision_record(
     repo_root: pathlib.Path,
     file_path: str,
     rationale: str,
     approver: str = "agent",
 ) -> Dict[str, Any]:
-    """Append a hash-chained `critical_decision` record (`phase=complete`) with POSIX file lock."""
-    if fcntl is None:
-        raise RuntimeError("append_decision_record needs POSIX file locking (fcntl), which this platform lacks")
+    """Append a hash-chained `critical_decision` record (`phase=complete`) with OS-level file lock."""
+    if fcntl is None and msvcrt is None:
+        raise RuntimeError(
+            "append_decision_record needs OS file locking (POSIX fcntl or Windows msvcrt), which this platform lacks"
+        )
     root = repo_root.resolve()
     rel = _normalize_rel_path(root, file_path)
     ledger_path = root / "docs" / "decision_log.jsonl"
     ledger_path.parent.mkdir(parents=True, exist_ok=True)
     lock_path = ledger_path.with_suffix(".jsonl.lock")
 
-    with lock_path.open("a+", encoding="utf-8") as lock_fh:
-        fcntl.flock(lock_fh.fileno(), fcntl.LOCK_EX)
-        try:
-            chain = verify_decision_hash_chain(ledger_path)
-            if not chain["valid"]:
-                raise RuntimeError(f"Cannot append to corrupted decision ledger: {chain['reason']}")
-            next_num = int(chain["count"]) + 1
-            prev_digest = str(chain.get("head_digest") or ("0" * 16))
-            now_iso = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
-            record: Dict[str, Any] = {
-                "id": f"D-{next_num:04d}",
-                "ts": now_iso,
-                "approver": approver,
-                "type": "critical_decision",
-                "phase": "complete",
-                "file_path": rel,
-                "rationale": rationale,
-                "prev": prev_digest,
-            }
-            record["digest"] = _row_digest(record)
-            with ledger_path.open("a", encoding="utf-8") as fh:
-                fh.write(json.dumps(record, ensure_ascii=False) + "\n")
-            return record
-        finally:
-            fcntl.flock(lock_fh.fileno(), fcntl.LOCK_UN)
+    with _exclusive_file_lock(lock_path):
+        chain = verify_decision_hash_chain(ledger_path)
+        if not chain["valid"]:
+            raise RuntimeError(f"Cannot append to corrupted decision ledger: {chain['reason']}")
+        next_num = int(chain["count"]) + 1
+        prev_digest = str(chain.get("head_digest") or ("0" * 16))
+        now_iso = dt.datetime.now(dt.timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+        record: Dict[str, Any] = {
+            "id": f"D-{next_num:04d}",
+            "ts": now_iso,
+            "approver": approver,
+            "type": "critical_decision",
+            "phase": "complete",
+            "file_path": rel,
+            "rationale": rationale,
+            "prev": prev_digest,
+        }
+        record["digest"] = _row_digest(record)
+        with ledger_path.open("a", encoding="utf-8") as fh:
+            fh.write(json.dumps(record, ensure_ascii=False) + "\n")
+        return record
 
 
 def check_edit_safety(repo_root: pathlib.Path, file_path: str) -> Dict[str, Any]:

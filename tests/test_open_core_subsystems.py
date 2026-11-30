@@ -402,9 +402,10 @@ class TestOpenCoreSubsystems(unittest.TestCase):
 
     def test_rust_and_python_kernels_agree_when_the_binary_is_built(self) -> None:
         repo = pathlib.Path(__file__).resolve().parent.parent
-        exe = repo / "target" / "debug" / "incierge-kernel"
+        exe_name = "incierge-kernel.exe" if os.name == "nt" else "incierge-kernel"
+        exe = repo / "target" / "debug" / exe_name
         if not exe.is_file():
-            exe = repo / "target" / "release" / "incierge-kernel"
+            exe = repo / "target" / "release" / exe_name
         if not exe.is_file():
             self.skipTest("native kernel not built (cargo build); the Python engine is the fallback")
         with tempfile.TemporaryDirectory() as tmp:
@@ -541,16 +542,41 @@ class TestOpenCoreSubsystems(unittest.TestCase):
                 1,
             )
 
-    def test_decision_record_without_posix_locking_fails_loudly(self) -> None:
+    def test_decision_record_without_os_locking_fails_loudly(self) -> None:
         from unittest import mock
 
         import incierge.guard.mcp_server as guard_mod
 
         with tempfile.TemporaryDirectory() as tmp:
-            with mock.patch.object(guard_mod, "fcntl", None):
+            with mock.patch.object(guard_mod, "fcntl", None), mock.patch.object(guard_mod, "msvcrt", None):
                 with self.assertRaises(RuntimeError):
                     append_decision_record(pathlib.Path(tmp), "policy/x.md", "r")
             self.assertFalse((pathlib.Path(tmp) / "docs" / "decision_log.jsonl").exists())
+
+    def test_windows_backslash_paths_and_cmd_hook_installer(self) -> None:
+        """Positive and Negative control: Windows backslash paths & `.cmd` hook generation."""
+        from unittest import mock
+
+        import incierge.harness.installer as inst_mod
+        from incierge.guard.mcp_server import is_protected_path
+
+        self.assertTrue(is_protected_path("policy\\purpose.md"))
+        self.assertFalse(is_protected_path("src\\incierge\\cli.py"))
+
+        with tempfile.TemporaryDirectory() as tmp:
+            root = pathlib.Path(tmp)
+            with mock.patch.object(inst_mod.os, "name", "nt"):
+                res = install_client_hooks(
+                    root,
+                    targets=("claude", "cursor", "codex"),
+                    python_executable=r"C:\Tools\venv\Scripts\python.exe",
+                )
+            self.assertTrue(any(f.endswith("pre_tool_use_gate.cmd") for f in res["written_files"]))
+            claude_cfg = json.loads((root / ".claude" / "settings.json").read_text(encoding="utf-8"))
+            pre_cmd = claude_cfg["hooks"]["PreToolUse"][0]["hooks"][0]["command"]
+            self.assertTrue(pre_cmd.endswith("pre_tool_use_gate.cmd"))
+            codex_toml = (root / ".codex" / "config.toml").read_text(encoding="utf-8")
+            self.assertIn(r'"C:\\Tools\\venv\\Scripts\\python.exe"', codex_toml)
 
 
 if __name__ == "__main__":

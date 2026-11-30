@@ -411,7 +411,18 @@ def cmd_adapter(args: argparse.Namespace) -> int:
     return 0
 
 
+def _ensure_utf8_stdio() -> None:
+    for stream in (sys.stdout, sys.stderr):
+        enc = getattr(stream, "encoding", None)
+        if isinstance(enc, str) and enc.lower().replace("-", "") != "utf8" and hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
+
 def main(argv: Optional[List[str]] = None) -> int:
+    _ensure_utf8_stdio()
     if argv is None:
         argv = sys.argv[1:]
 

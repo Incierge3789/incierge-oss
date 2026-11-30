@@ -40,6 +40,13 @@ class SafeToolExecutor:
 
     def __init__(self, working_dir: Optional[str] = None):
         self.working_dir = working_dir or os.getcwd()
+        for stream in (sys.stdout, sys.stderr):
+            enc = getattr(stream, "encoding", None)
+            if isinstance(enc, str) and enc.lower().replace("-", "") != "utf8" and hasattr(stream, "reconfigure"):
+                try:
+                    stream.reconfigure(encoding="utf-8", errors="replace")
+                except Exception:
+                    pass
 
     def execute_command(self, command: str) -> Dict[str, Any]:
         """Validate and execute a shell command inside the sandbox."""

@@ -22,6 +22,7 @@ scripts, `eval`, and here-documents fed to a shell. Nesting deeper than
 from __future__ import annotations
 
 import os
+import posixpath
 import re
 import shlex
 import sys
@@ -357,9 +358,10 @@ def _peel_wrappers(cmd: List[str]) -> List[str]:
 
 def _is_temp_dir(norm: str) -> bool:
     tmps = ["/tmp", "/private/tmp", "/var/folders"]
-    tmpdir = os.environ.get("TMPDIR")
-    if tmpdir:
-        tmps.append(os.path.normpath(tmpdir))
+    for env_key in ("TMPDIR", "TEMP", "TMP"):
+        tmpdir = os.environ.get(env_key)
+        if tmpdir:
+            tmps.append(posixpath.normpath(tmpdir.replace("\\", "/")))
     for t in tmps:
         if norm == t or norm.startswith(t + "/"):
             return True
@@ -392,16 +394,19 @@ def _check_rm_rf(cmd: List[str], cwd: Optional[str] = None) -> Optional[str]:
         i += 1
     if not (has_r and has_f):
         return None
-    home = os.path.expanduser("~")
+    home = posixpath.normpath(os.path.expanduser("~").replace("\\", "/"))
     for t in targets:
-        if t in ("/", "/*", "~", "~/", "$HOME", "${HOME}"):
+        t_posix = t.replace("\\", "/")
+        if t_posix in ("/", "/*", "~", "~/", "$HOME", "${HOME}", "%USERPROFILE%") or re.match(
+            r"^[A-Za-z]:/?\*?$", t_posix
+        ):
             return f"rm -rf on root/home: {t}"
-        if t == ".git" or t.endswith("/.git") or "/.git/" in t:
+        if t_posix == ".git" or t_posix.endswith("/.git") or "/.git/" in t_posix:
             return f"rm -rf on git database: {t}"
-        norm = os.path.normpath(t)
+        norm = posixpath.normpath(t_posix)
         if _is_temp_dir(norm):
             continue
-        if t.startswith("/") or t.startswith("~") or t.startswith("$HOME"):
+        if t_posix.startswith("/") or t_posix.startswith("~") or t_posix.startswith("$HOME"):
             if norm in ("/", home):
                 return f"rm -rf on critical boundary: {t}"
             parts = norm.split("/")

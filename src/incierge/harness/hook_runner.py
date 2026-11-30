@@ -15,6 +15,14 @@ from incierge.sandbox.interceptor import evaluate_command
 
 
 def main(argv: list[str] | None = None) -> int:
+    for stream in (sys.stdin, sys.stdout, sys.stderr):
+        enc = getattr(stream, "encoding", None)
+        if isinstance(enc, str) and enc.lower().replace("-", "") != "utf8" and hasattr(stream, "reconfigure"):
+            try:
+                stream.reconfigure(encoding="utf-8", errors="replace")
+            except Exception:
+                pass
+
     parser = argparse.ArgumentParser(prog="incierge-hook-runner")
     parser.add_argument("--event", required=True, choices=["SessionStart", "PreToolUse", "Stop"])
     parser.add_argument("--repo", default=".")

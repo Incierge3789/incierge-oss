@@ -13,8 +13,8 @@ a desired-state loop and an optional Rust kernel to the v0.1.0 toolkit (sandbox,
 adapters, Rule 5 gate), and writes down the Open-Core boundary (`COMMERCIAL_BOUNDARY.md`,
 `CLA.md`, `TRADEMARK.md`). Most of the new checks are lexical or keyword rules, not analysis. The Python package has no
 runtime dependencies; the optional Rust kernel crate depends on `serde`, `serde_json`, `sha2`,
-`hmac` and `hex`. The package is not published on PyPI; install it from the git tag with
-`pip install "git+https://github.com/Incierge3789/incierge-oss@v0.2.0"`.
+`hmac` and `hex`. Published on PyPI (`pip install incierge`) via GitHub Actions OIDC Trusted
+Publishing, or install from the git tag (`pip install "git+https://github.com/Incierge3789/incierge-oss@v0.2.0"`).
 
 ### Added
 - `incierge.capacity` (`incierge router status|plan`) — capacity planner across `claude`,

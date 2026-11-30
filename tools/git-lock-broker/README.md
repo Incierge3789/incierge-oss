@@ -38,9 +38,11 @@ When multiple autonomous agents (Cursor, Claude Code, Aider, Codex, GitHub Actio
 ### 1. Installation
 
 ```bash
-# Not published on PyPI. Use the standalone zero-dependency script from the repository tag
+# Standalone zero-dependency wrapper script from the repository tag:
 curl -sSL https://raw.githubusercontent.com/Incierge3789/incierge-oss/v0.2.0/scripts/git_lock_broker.py -o /usr/local/bin/git-lock-broker
 chmod +x /usr/local/bin/git-lock-broker
+
+# (The parent toolkit is also on PyPI via `pip install incierge`, providing `incierge broker status|break-stale`.)
 ```
 
 ### 2. Usage as a Git Wrapper

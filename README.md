@@ -1,5 +1,6 @@
 # incierge
 
+[![PyPI](https://img.shields.io/pypi/v/incierge.svg)](https://pypi.org/project/incierge/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.9+-brightgreen.svg)](pyproject.toml)
 [![Python runtime dependencies: 0](https://img.shields.io/badge/python_runtime_deps-0-success.svg)](pyproject.toml)
@@ -22,11 +23,13 @@ Machine-checked rules for autonomous software development workflows (`ask_human=
 ## ⚡ 5-Minute Quickstart
 
 ### 1. Installation
-Install `incierge` from the git tag, or clone the repository (requires Python 3.9+ and git). It is not published on PyPI:
+Install `incierge` from PyPI (requires Python 3.9+), or install from the git tag / clone the repository:
 
 ```bash
+pip install incierge
+
+# Or install from the release tag / clone locally:
 pip install "git+https://github.com/Incierge3789/incierge-oss@v0.2.0"
-# not on PyPI. Or clone locally:
 git clone https://github.com/Incierge3789/incierge-oss.git
 cd incierge-oss
 ```

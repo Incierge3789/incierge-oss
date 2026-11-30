@@ -16,10 +16,10 @@ Model Context Protocol (MCP) は、AI コーディングアシスタントが外
 ドクトリンのその他の条件は、別のリポジトリ内スクリプト（`scripts/scan_forensic.py`、`scripts/phase_gate.py`）が担当し、
 これらのサーバーは扱いません。
 
-パッケージは PyPI には公開していません。git のタグからインストールします。
+PyPI からインストールできます。
 
 ```bash
-pip install "git+https://github.com/Incierge3789/incierge-oss@v0.2.0"
+pip install incierge
 ```
 
 ---

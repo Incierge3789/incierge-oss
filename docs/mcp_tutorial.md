@@ -16,10 +16,10 @@ force pushes, catastrophic `rm -rf`, `DROP TABLE` / `DROP DATABASE` through SQL 
 `git clean -f`). The other conditions of the doctrine are enforced by separate repo scripts
 (`scripts/scan_forensic.py`, `scripts/phase_gate.py`), not by these servers.
 
-The package is not on PyPI. Install it from the git tag:
+Install from PyPI:
 
 ```bash
-pip install "git+https://github.com/Incierge3789/incierge-oss@v0.2.0"
+pip install incierge
 ```
 
 ---

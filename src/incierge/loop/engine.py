@@ -146,6 +146,16 @@ class MahoragaVerifyReport:
         return asdict(self)
 
 
+def _rel_path(p: Any) -> str:
+    """A repository-relative path: surrounding blanks and any leading `./` removed, nothing else.
+    (`str.lstrip("./")` strips *characters*: `.github/x` became `github/x` and a dotfile write set named a path
+    that does not exist.)"""
+    s = str(p or "").strip()
+    while s.startswith("./"):
+        s = s[2:]
+    return s
+
+
 def load_or_create_hmac_secret(repo_root: pathlib.Path) -> bytes:
     env_secret = os.environ.get("INCIERGE_KERNEL_HMAC_SECRET", "").strip()
     if env_secret:
@@ -202,7 +212,7 @@ def gate_authorize(
     if stage not in ("scout", "build"):
         raise ValueError(f"Unsupported dispatch stage '{stage}': expected 'scout' or 'build'")
 
-    normalized_files = sorted({str(f).strip().lstrip("./") for f in write_files if str(f).strip()})
+    normalized_files = sorted({_rel_path(f) for f in write_files if str(f).strip()})
     if stage == "scout":
         if normalized_files:
             raise PermissionError("Read-only 'scout' stage cannot claim write_files")
@@ -261,7 +271,7 @@ def verify_dispatch_token(
     if target_write_file is not None:
         if token.stage == "scout":
             return {"valid": False, "reason": "scout_stage_is_read_only"}
-        rel = str(target_write_file).strip().lstrip("./")
+        rel = _rel_path(target_write_file)
         if rel not in set(token.write_files):
             return {
                 "valid": False,
@@ -430,7 +440,7 @@ def slice_dispatch(
                 main_used += 1
             continue
 
-        norm_files = {f.strip().lstrip("./") for f in cand.write_files if f.strip()}
+        norm_files = {_rel_path(f) for f in cand.write_files if f.strip()}
         if norm_files & claimed_files:
             deferred_overlap.append(cand.condition_id)
             continue

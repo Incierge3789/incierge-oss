@@ -6,6 +6,49 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Until 1
 a minor version may contain breaking changes; they are listed under **Changed** or
 **Removed** with the migration step.
 
+## [0.3.0] - 2026-12-04
+
+Ports the full Tier-1 kernel and slice executor into the public repository, and adds the patch
+quarantine and the rollback reflex as commands. The Python package still has no runtime
+dependencies; the Rust kernel crate adds `libc` (peer credentials of the identity authority).
+
+### Added
+- Rust kernel subsystems, previously private, now Apache-2.0 under `crates/incierge-kernel/`:
+  capability state machine (`state_machine`), identity authority with peer-credential checks
+  (`identity`), capacity ledger with a built-in model catalog (`capacity`), dispatch ranking
+  (`dispatch_rank`), Done gate (`done_gate`), beads / DAG-cache gate (`gate`), five-way supervisor
+  (`supervisor`), message-bus protocol (`bus_protocol`) and the desired-state loop engine
+  (`native_loop`); the `incierge-cap` binary; and the `incierge-kernel` subcommands that drive them
+  (`beads-validate`, `capacity-allocate`, `supervisor-route`, `slice-dispatch`, `dispatch-choose`,
+  `done-verify`, `bus-validate`, `self-test`, ...). `diff-compute` and `mahoraga-scan` keep their
+  v0.2 behaviour (the Python bridge is unchanged); the lane-aware engines are `loop-diff-compute`
+  and `loop-mahoraga-scan`.
+- `incierge slice run`: the direct slice executor (`incierge.loop.slice_worker`). One signed dispatch
+  token in; an isolated `git worktree`, runner fallback order, write-set enforcement, verify and an
+  optional fast-forward landing out. Runners are commands you configure (`INCIERGE_RUNNER_<NAME>`).
+- `incierge quarantine check --repo PATH (--sha X | --range A..B | --patch FILE) --check "CMD" ...`:
+  applies a diff in a throw-away worktree and runs your checks there with model credentials removed
+  and model-runner commands refused. Exit 0 pass / 1 fail / 2 unmeasurable (no check, a patch that
+  does not apply, a check that could not run or ran no test).
+- `incierge rollback --repo PATH --known-good REF --probe "CMD" [--dry-run]`: model-free reflex that
+  returns the working tree to a known-good commit when the probe fails and confirms with a second
+  probe run. Uncommitted work is backed up and stashed, never discarded. Exit 0 healthy / 1 failed /
+  2 unmeasurable / 3 rolled back and recovered.
+- `incierge license verify [--token-file F]`: offline Ed25519 license check (`INCIERGE_LICENSE_KEY`).
+  The embedded keyring is empty in this build, so every token fails closed as `no_trusted_key`; no
+  environment variable or file can supply a public key.
+- Pro commands (new directory `src/incierge/pro/`, **FSL-1.1-Apache-2.0**, see `LICENSE-FSL` and
+  `COMMERCIAL_BOUNDARY.md`): `incierge quarantine check --oracles` and `incierge rollback watch`.
+  Without a valid license they exit 2.
+- `incierge.loop.outcome_contract`: strict (duplicate-key / NaN refusing) outcome-contract decoder
+  used by the Rust kernel.
+
+### Changed
+- State directory: kernel and executor state lives under `$INCIERGE_HOME` (default `~/.incierge`);
+  project roots come from `$INCIERGE_PROJECTS` (default `~/projects`); no machine path is built in.
+- `gate_authorize` / `verify_dispatch_token` / `slice_dispatch` strip a leading `./` as a prefix
+  instead of with `str.lstrip("./")`, which turned `.github/ci.yml` into `github/ci.yml`.
+
 ## [0.2.1] - 2026-11-30
 
 Aligns PyPI distribution metadata with the live PyPI package and ships precompiled native Rust

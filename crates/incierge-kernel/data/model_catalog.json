@@ -1,0 +1,319 @@
+{
+  "schema": "incierge.model_catalog.v1",
+  "decision": "catalog-v1",
+  "_doc": "The one place model names, efforts, model_family, tier and window per runner live. Read by the kernel (embedded at build: crates/incierge-kernel/src/capacity.rs include_str!). A row's `tier` says how hard the work is (L1 bulk / L2 standard / L3 frontier; L3+ = `final_effort` on the frontier row, for a split verdict or the last retry only), never when it runs. `effort` is what a build at that tier starts with, `review_effort` what a review at that tier is asked with. `vendor` is the runner the launcher starts; `launch_model`, when present, is the name the launcher is given for `model`. A model in `retired` is not named by any row.",
+  "efforts": [
+    "low",
+    "medium",
+    "high",
+    "xhigh",
+    "max"
+  ],
+  "tiers": [
+    "frontier",
+    "standard",
+    "bulk",
+    "local"
+  ],
+  "families": [
+    "anthropic",
+    "openai",
+    "google",
+    "cursor",
+    "local"
+  ],
+  "family_by_model_prefix": [
+    {
+      "prefix": "az-gpt-",
+      "family": "openai"
+    },
+    {
+      "prefix": "gpt-",
+      "family": "openai"
+    },
+    {
+      "prefix": "claude-",
+      "family": "anthropic"
+    },
+    {
+      "prefix": "gemini-",
+      "family": "google"
+    },
+    {
+      "prefix": "gemma-",
+      "family": "local"
+    },
+    {
+      "prefix": "cursor-auto",
+      "family": "cursor"
+    }
+  ],
+  "runners": {
+    "claude": {
+      "model_family": "anthropic"
+    },
+    "codex": {
+      "model_family": "openai"
+    },
+    "agy": {
+      "model_family": "google",
+      "effort_cap": "medium"
+    },
+    "cursor": {
+      "model_family": "cursor",
+      "launcher_fixes_model": true
+    },
+    "local_llm": {
+      "model_family": "local"
+    },
+    "gemma": {
+      "model_family": "local"
+    },
+    "azure": {
+      "model_family": "openai"
+    }
+  },
+  "buckets": [
+    {
+      "bucket": "claude:frontier",
+      "vendor": "claude",
+      "model_family": "anthropic",
+      "tier": "frontier",
+      "model": "claude-opus-5-5",
+      "effort": "high",
+      "review_effort": "high",
+      "final_effort": "max",
+      "window": "five_hour",
+      "window_period_s": 18000,
+      "max_concurrent_sessions": 2,
+      "window_token_limit": 800000
+    },
+    {
+      "bucket": "claude:standard",
+      "vendor": "claude",
+      "model_family": "anthropic",
+      "tier": "standard",
+      "model": "claude-sonnet-5-5",
+      "effort": "medium",
+      "review_effort": "medium",
+      "window": "five_hour",
+      "window_period_s": 18000,
+      "max_concurrent_sessions": 4,
+      "window_token_limit": 1500000
+    },
+    {
+      "bucket": "claude:bulk",
+      "vendor": "claude",
+      "model_family": "anthropic",
+      "tier": "bulk",
+      "model": "claude-haiku-5-5",
+      "effort": "low",
+      "review_effort": "low",
+      "window": "five_hour",
+      "window_period_s": 18000,
+      "max_concurrent_sessions": 4,
+      "window_token_limit": 3000000
+    },
+    {
+      "bucket": "codex:frontier",
+      "vendor": "codex",
+      "model_family": "openai",
+      "tier": "frontier",
+      "model": "gpt-6-astra",
+      "effort": "high",
+      "review_effort": "high",
+      "final_effort": "xhigh",
+      "window": "primary",
+      "window_period_s": 18000,
+      "max_concurrent_sessions": 2,
+      "window_token_limit": 1200000
+    },
+    {
+      "bucket": "codex:standard",
+      "vendor": "codex",
+      "model_family": "openai",
+      "tier": "standard",
+      "model": "gpt-6.1-sol",
+      "effort": "medium",
+      "review_effort": "medium",
+      "window": "primary",
+      "window_period_s": 18000,
+      "max_concurrent_sessions": 4,
+      "window_token_limit": 2000000
+    },
+    {
+      "bucket": "codex:bulk",
+      "vendor": "codex",
+      "model_family": "openai",
+      "tier": "bulk",
+      "model": "gpt-6-luna",
+      "effort": "low",
+      "review_effort": "low",
+      "window": "primary",
+      "window_period_s": 18000,
+      "max_concurrent_sessions": 6,
+      "window_token_limit": 4000000
+    },
+    {
+      "bucket": "agy:frontier",
+      "vendor": "agy",
+      "model_family": "google",
+      "tier": "frontier",
+      "model": "gemini-4-carbon-medium",
+      "effort": "medium",
+      "review_effort": "medium",
+      "window": "gemini-5h",
+      "window_period_s": 18000,
+      "max_concurrent_sessions": 2,
+      "window_token_limit": 1200000
+    },
+    {
+      "bucket": "agy:standard",
+      "vendor": "agy",
+      "model_family": "google",
+      "tier": "standard",
+      "model": "gemini-4-neon-medium",
+      "effort": "medium",
+      "review_effort": "medium",
+      "window": "gemini-5h",
+      "window_period_s": 18000,
+      "max_concurrent_sessions": 4,
+      "window_token_limit": 2500000
+    },
+    {
+      "bucket": "agy:bulk",
+      "vendor": "agy",
+      "model_family": "google",
+      "tier": "bulk",
+      "model": "gemini-4-hydrogen-low",
+      "effort": "low",
+      "review_effort": "low",
+      "window": "gemini-5h",
+      "window_period_s": 18000,
+      "max_concurrent_sessions": 6,
+      "window_token_limit": 5000000
+    },
+    {
+      "bucket": "agy_3p:frontier",
+      "vendor": "agy",
+      "model_family": "anthropic",
+      "tier": "frontier",
+      "model": "claude-opus-5-5-medium",
+      "effort": "medium",
+      "review_effort": "medium",
+      "window": "3p-5h",
+      "window_period_s": 18000,
+      "max_concurrent_sessions": 2,
+      "window_token_limit": 800000
+    },
+    {
+      "bucket": "agy_3p:standard",
+      "vendor": "agy",
+      "model_family": "anthropic",
+      "tier": "standard",
+      "model": "claude-sonnet-5-5-medium",
+      "effort": "medium",
+      "review_effort": "medium",
+      "window": "3p-5h",
+      "window_period_s": 18000,
+      "max_concurrent_sessions": 3,
+      "window_token_limit": 1500000
+    },
+    {
+      "bucket": "agy_3p:bulk",
+      "vendor": "agy",
+      "model_family": "anthropic",
+      "tier": "bulk",
+      "model": "claude-sonnet-5-5-low",
+      "effort": "low",
+      "review_effort": "low",
+      "window": "3p-5h",
+      "window_period_s": 18000,
+      "max_concurrent_sessions": 4,
+      "window_token_limit": 3000000
+    },
+    {
+      "bucket": "cursor:standard",
+      "vendor": "cursor",
+      "model_family": "cursor",
+      "tier": "standard",
+      "model": "cursor-auto",
+      "launch_model": "auto",
+      "effort": "medium",
+      "review_effort": "medium",
+      "window": "billing_cycle",
+      "window_period_s": 86400,
+      "max_concurrent_sessions": 3,
+      "window_token_limit": 1500000
+    },
+    {
+      "bucket": "cursor:bulk",
+      "vendor": "cursor",
+      "model_family": "cursor",
+      "tier": "bulk",
+      "model": "cursor-auto",
+      "launch_model": "auto",
+      "effort": "low",
+      "review_effort": "low",
+      "window": "billing_cycle",
+      "window_period_s": 86400,
+      "max_concurrent_sessions": 4,
+      "window_token_limit": 3000000
+    },
+    {
+      "bucket": "local_llm:local",
+      "vendor": "local_llm",
+      "model_family": "local",
+      "tier": "local",
+      "model": "gemma-3-27b-it",
+      "effort": "medium",
+      "review_effort": "medium",
+      "window": "local_node",
+      "window_period_s": 3600,
+      "max_concurrent_sessions": 4,
+      "window_token_limit": 10000000
+    },
+    {
+      "bucket": "gemma:local",
+      "vendor": "gemma",
+      "model_family": "local",
+      "tier": "local",
+      "model": "gemma-3-27b-it",
+      "effort": "medium",
+      "review_effort": "medium",
+      "window": "local_node",
+      "window_period_s": 3600,
+      "max_concurrent_sessions": 4,
+      "window_token_limit": 10000000
+    }
+  ],
+  "review": {
+    "tiers": [
+      "standard",
+      "frontier"
+    ],
+    "default_tier": "standard"
+  },
+  "retired": [
+    "gpt-5.3-codex-spark",
+    "phi-4",
+    "phi-4-reasoning-plus",
+    "muse-glimmer-30b",
+    "gemma-3-4b",
+    "gemini-3.8-flash",
+    "gemini-3.8-flash-high",
+    "gemini-3.8-flash-medium",
+    "gemini-3.8-flash-low",
+    "gemini-4-neon-xhigh",
+    "gemini-4-neon-high",
+    "gemini-4-argon-high",
+    "gemini-4-argon-medium",
+    "gemini-4-argon-low",
+    "gemini-4-hydrogen-medium",
+    "claude-opus-5-5-high",
+    "claude-sonnet-5-5-high",
+    "gpt-oss-120b-medium",
+    "gpt-6-sol",
+    "az-gpt-6-sol"
+  ]
+}

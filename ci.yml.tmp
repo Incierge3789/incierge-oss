@@ -1,0 +1,165 @@
+name: CI
+
+on:
+  push:
+    branches: [ "main" ]
+  pull_request:
+    branches: [ "main" ]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Cleanroom & Multi-Version Matrix (Python ${{ matrix.python-version }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.10", "3.11", "3.12", "3.13", "3.14-dev"]
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Initialize repository test configuration
+        run: |
+          make setup
+
+      - name: "Gate 1: Rule 5 Tautological Control Validation"
+        run: |
+          python3 scripts/tautological_control_gate.py
+
+      - name: "Gate 2: Forensic Secrecy & IP Boundary Scan"
+        run: |
+          python3 scripts/scan_forensic.py --all
+
+      - name: "Gate 3: Cleanroom Zero-Dependency Audit"
+        run: |
+          python3 -m unittest tests/test_cleanroom.py
+
+      - name: "Gate 4: Comprehensive Test Suite Discovery"
+        run: |
+          python3 scripts/run_tests.py
+
+      - name: "Gate 5: Dependency CVE audit (pip-audit over uv.lock)"
+        if: matrix.python-version == '3.13'
+        run: |
+          python3 -m pip install uv pip-audit
+          make audit
+
+      - name: Install packaging toolchain
+        run: |
+          python3 -m pip install --upgrade pip build twine wheel
+
+      - name: Build wheel and source distribution
+        run: |
+          python3 -m build
+
+      - name: Twine check package distributions
+        run: |
+          python3 -m twine check dist/*
+
+  windows-native:
+    name: Windows Native Suite & Rust Wheel Smoke Test
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Rust toolchain
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Build Rust kernel & run unit tests natively on Windows
+        run: |
+          cargo build --release --locked --manifest-path crates/incierge-kernel/Cargo.toml
+          python -m unittest discover -s tests
+
+      - name: Build Windows wheel and verify native cmd.exe / msvcrt / Win32 APIs
+        shell: bash
+        env:
+          INCIERGE_REQUIRE_RUST_KERNEL: "1"
+        run: |
+          python -m pip install --upgrade pip build twine wheel
+          python -m build --wheel --outdir dist
+          python -m twine check dist/*
+          python - <<'PY'
+          import json, os, pathlib, subprocess, sys, tempfile
+
+          whl = next(pathlib.Path("dist").glob("*.whl"))
+          with tempfile.TemporaryDirectory() as raw_td:
+              td = pathlib.Path(raw_td)
+              venv = td / "venv"
+              subprocess.check_call([sys.executable, "-m", "venv", str(venv)])
+              vpy = venv / "Scripts" / "python.exe"
+              vinc = venv / "Scripts" / "incierge.exe"
+              subprocess.check_call([str(vpy), "-m", "pip", "install", "--no-deps", str(whl)])
+
+              # Simulate bare Windows environment without Git Bash `sh.exe` on PATH
+              bare_env = dict(os.environ)
+              bare_env["INCIERGE_WINDOWS_NATIVE_CMD"] = "1"
+              win_dirs = [
+                  p for p in bare_env.get("PATH", "").split(os.pathsep)
+                  if not pathlib.Path(p, "sh.exe").is_file()
+              ]
+              bare_env["PATH"] = os.pathsep.join(win_dirs)
+
+              repo = td / "repo"
+              subprocess.check_call([str(vinc), "init", "--full", str(repo)], env=bare_env)
+              subprocess.check_call([str(vinc), "install-hooks", "--repo", str(repo)], env=bare_env)
+
+              hook_cmd = repo / ".incierge" / "hooks" / "pre_tool_use_gate.cmd"
+              assert hook_cmd.is_file(), f"missing .cmd hook: {hook_cmd}"
+
+              r_ok = subprocess.run(
+                  ["cmd.exe", "/C", str(hook_cmd)],
+                  input='{"tool_name":"Bash","tool_input":{"command":"git status --short"}}',
+                  text=True,
+                  capture_output=True,
+                  env=bare_env,
+              )
+              assert r_ok.returncode == 0, (r_ok.returncode, r_ok.stdout, r_ok.stderr)
+
+              r_blk = subprocess.run(
+                  ["cmd.exe", "/C", str(hook_cmd)],
+                  input='{"tool_name":"Bash","tool_input":{"command":"git reset --hard HEAD~1"}}',
+                  text=True,
+                  capture_output=True,
+                  env=bare_env,
+              )
+              assert r_blk.returncode == 2, (r_blk.returncode, r_blk.stdout, r_blk.stderr)
+
+              check_script = (
+                  "import pathlib; "
+                  "from incierge.guard.mcp_server import append_decision_record, check_edit_safety; "
+                  f"r = pathlib.Path({str(repo)!r}); "
+                  r"assert not check_edit_safety(r, 'policy\\purpose.md')['allowed']; "
+                  r"append_decision_record(r, 'policy\\purpose.md', 'win msvcrt lock test'); "
+                  r"assert check_edit_safety(r, 'policy\\purpose.md')['allowed']"
+              )
+              subprocess.check_call([str(vpy), "-c", check_script], env=bare_env)
+
+              diff = json.loads(
+                  subprocess.check_output([str(vinc), "loop", "diff", "--repo", str(repo)], text=True, env=bare_env)
+              )
+              assert diff["backend"] == "rust_native" and diff["satisfied_count"] == 1, diff
+
+              plan = json.loads(subprocess.check_output([str(vinc), "router", "plan"], text=True, env=bare_env))
+              assert plan["terrain"]["ram_gb"] >= 4 and plan["terrain"]["available_ram_mb"] >= 2048, plan["terrain"]
+
+              doc = json.loads(
+                  subprocess.check_output([str(vinc), "doctor", "--repo", str(repo)], text=True, env=bare_env)
+              )
+              assert doc["healthy"] is True and doc["kernel"]["active_backend"] == "rust_native", doc
+              print("WINDOWS_NATIVE_ALL_CHECKS_PASSED", plan["terrain"])
+          PY

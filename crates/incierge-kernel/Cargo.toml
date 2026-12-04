@@ -4,7 +4,7 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "Incierge native Rust kernel: desired-state diff-compute and recurring-defect (Mahoraga) scan, with an HMAC-SHA256 helper."
+description = "Incierge native Rust kernel: desired-state diff-compute, recurring-defect (Mahoraga) scan, capability state machine, identity, capacity ledger, dispatch ranking, Done gate, supervisor and message-bus protocol."
 
 [lib]
 name = "incierge_kernel"
@@ -14,9 +14,14 @@ path = "src/lib.rs"
 name = "incierge-kernel"
 path = "src/bin/incierge_kernel.rs"
 
+[[bin]]
+name = "incierge-cap"
+path = "src/bin/incierge_cap.rs"
+
 [dependencies]
 serde = { version = "1.0", features = ["derive"] }
 serde_json = "1.0"
 sha2 = "0.10"
 hmac = "0.12"
 hex = "0.4"
+libc = "0.2"

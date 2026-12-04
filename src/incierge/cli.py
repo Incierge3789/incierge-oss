@@ -15,6 +15,10 @@ CLI of the incierge Python package (no runtime dependencies):
 - `incierge broker`: Git concurrency index.lock manager (`acquire` records the CLI's own PID and exits, so the lock is immediately reclaimable)
 - `incierge gate`: Rule 5 empty judgment and pre-commit self-checker
 - `incierge adapter`: Multi-model execution adapter formatting and provider inspection
+- `incierge license verify`: Offline Ed25519 license token check (`INCIERGE_LICENSE_KEY` or `--token-file`)
+- `incierge quarantine check`: Apply a patch in a throw-away worktree and run your checks there (model-free; Pro: `--oracles`)
+- `incierge rollback`: One-shot, model-free rollback reflex to a known-good commit (Pro: `rollback watch`)
+- `incierge slice run`: Direct slice executor for one signed dispatch token
 """
 from __future__ import annotations
 
@@ -411,6 +415,98 @@ def cmd_adapter(args: argparse.Namespace) -> int:
     return 0
 
 
+def cmd_license(args: argparse.Namespace) -> int:
+    """`license verify`: rc 0 valid, 1 invalid (the reason is printed), 2 token file unreadable."""
+    from incierge import licensing
+
+    token = None
+    if args.token_file:
+        try:
+            with open(args.token_file, "r", encoding="utf-8") as fh:
+                token = fh.read()
+        except (OSError, UnicodeDecodeError) as exc:
+            out = {"valid": False, "reason": "token_file_unreadable", "detail": type(exc).__name__}
+            sys.stderr.write(f"license: token file unreadable ({type(exc).__name__})\n")
+            print(json.dumps(out, ensure_ascii=False) if args.json else "invalid: token_file_unreadable")
+            return 2
+    res = licensing.verify_license(token)
+    if args.json:
+        print(json.dumps(res.as_dict(), ensure_ascii=False))
+    elif res.valid:
+        c = res.claims or {}
+        print(f"valid: tier={c.get('tier')} seats={c.get('seats')} exp={c.get('exp')} key_id={c.get('key_id')}")
+    else:
+        print(f"invalid: {res.reason}" + (f" ({res.detail})" if res.detail else ""))
+    return 0 if res.valid else 1
+
+
+def _print_doc(doc: dict, as_json: bool) -> None:
+    if as_json:
+        print(json.dumps(doc, ensure_ascii=False, default=str))
+        return
+    print(f"{doc.get('state', doc.get('result'))}: {doc.get('why') or 'ok'}")
+    for item in doc.get("items", []) or []:
+        print(f"  {item.get('kind')}:{item.get('id')} -> {item.get('result')}" + (f" ({item['why']})" if item.get("why") else ""))
+
+
+def cmd_quarantine(args: argparse.Namespace) -> int:
+    """`quarantine check`: rc 0 pass / 1 fail / 2 unmeasurable. `--oracles` is a Pro feature (license-gated)."""
+    from incierge.quarantine import quarantine_check
+
+    stage = None
+    if args.oracles:
+        from incierge.pro.gate import RC_REFUSED, require_pro
+
+        if not require_pro("quarantine check --oracles"):
+            return RC_REFUSED
+        from incierge.pro.oracles import oracle_stage as stage  # noqa: F811
+    doc = quarantine_check(args.repo, patch=args.patch, rng=args.range, sha=args.sha, checks=args.check or [], stage=stage)
+    _print_doc(doc, args.json)
+    return int(doc["rc"])
+
+
+def cmd_rollback(args: argparse.Namespace) -> int:
+    """`rollback`: rc 0 healthy / 1 failed or would roll back / 2 unmeasurable / 3 rolled back and recovered.
+    `rollback watch` is a Pro feature (license-gated)."""
+    from incierge.rollback import rollback
+
+    if args.action == "watch":
+        from incierge.pro.gate import RC_REFUSED, require_pro
+
+        if not require_pro("rollback watch"):
+            return RC_REFUSED
+        from incierge.pro.watch import watch
+
+        try:
+            return watch(args.repo, probe=args.probe, interval=args.interval, known_good=args.known_good,
+                         max_cycles=args.max_cycles, dry_run=args.dry_run)
+        except KeyboardInterrupt:
+            return 0
+    if not args.known_good:
+        print("incierge rollback: --known-good REF is required", file=sys.stderr)
+        return 2
+    doc = rollback(args.repo, known_good=args.known_good, probe=args.probe, dry_run=args.dry_run)
+    _print_doc(doc, args.json)
+    return int(doc["rc"])
+
+
+def cmd_slice(args: argparse.Namespace) -> int:
+    from incierge.loop.slice_worker import main as slice_main
+
+    argv = ["--repo", args.repo, "--token-file", args.token_file, "--runner", args.runner, "--base", args.base]
+    if args.fallback_runners:
+        argv += ["--fallback-runners", args.fallback_runners]
+    if args.prompt_file:
+        argv += ["--prompt-file", args.prompt_file]
+    if args.verify:
+        argv += ["--verify", args.verify]
+    if args.land:
+        argv.append("--land")
+    if args.json:
+        argv.append("--json")
+    return slice_main(argv)
+
+
 def _ensure_utf8_stdio() -> None:
     for stream in (sys.stdout, sys.stderr):
         enc = getattr(stream, "encoding", None)
@@ -569,6 +665,52 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_adp.add_argument("--prompt", "-p", default="Hello, world!", help="Prompt text")
     p_adp.add_argument("--system", "-s", default=None, help="System prompt")
     p_adp.set_defaults(func=cmd_adapter)
+
+    # license
+    p_lic = subparsers.add_parser("license", help="Offline license token utilities (no network)")
+    p_lic.add_argument("action", choices=["verify"])
+    p_lic.add_argument("--token-file", default=None, help="Read the token from this file instead of INCIERGE_LICENSE_KEY")
+    p_lic.add_argument("--json", action="store_true", help="Output JSON")
+    p_lic.set_defaults(func=cmd_license)
+
+    # quarantine
+    p_qr = subparsers.add_parser("quarantine", help="Apply a patch in a throw-away worktree and run checks there (model-free)")
+    p_qr.add_argument("action", choices=["check"])
+    p_qr.add_argument("--repo", default=".", help="Git repository")
+    p_qr_src = p_qr.add_mutually_exclusive_group(required=True)
+    p_qr_src.add_argument("--sha", default=None, help="Quarantine this commit (its diff against its parent)")
+    p_qr_src.add_argument("--range", default=None, help="Quarantine the diff A..B")
+    p_qr_src.add_argument("--patch", default=None, help="Quarantine this patch file (applied on HEAD)")
+    p_qr.add_argument("--check", action="append", default=None, help="A check command run in the patched tree (repeatable); exit 0 = pass")
+    p_qr.add_argument("--oracles", action="store_true", help="Pro: also run the declared deterministic oracles before vs after (license required)")
+    p_qr.add_argument("--json", action="store_true", help="Output JSON")
+    p_qr.set_defaults(func=cmd_quarantine)
+
+    # rollback
+    p_rb = subparsers.add_parser("rollback", help="Model-free rollback reflex: probe, and on failure return to a known-good commit")
+    p_rb.add_argument("action", nargs="?", choices=["watch"], default=None, help="watch: continuous reflex (Pro, license required)")
+    p_rb.add_argument("--repo", default=".", help="Git repository")
+    p_rb.add_argument("--known-good", default=None, help="The commit / ref to return to when the probe fails")
+    p_rb.add_argument("--probe", required=True, help="Health probe command, run in the working tree; exit 0 = healthy")
+    p_rb.add_argument("--dry-run", action="store_true", help="Run the probe and report; change nothing")
+    p_rb.add_argument("--interval", type=float, default=60.0, help="watch: seconds between cycles")
+    p_rb.add_argument("--max-cycles", type=int, default=None, help="watch: stop after this many cycles")
+    p_rb.add_argument("--json", action="store_true", help="Output JSON")
+    p_rb.set_defaults(func=cmd_rollback)
+
+    # slice
+    p_sl = subparsers.add_parser("slice", help="Direct slice executor: carry out one signed dispatch token in an isolated worktree")
+    p_sl.add_argument("action", choices=["run"])
+    p_sl.add_argument("--repo", default=".", help="Git repository")
+    p_sl.add_argument("--token-file", required=True, help="Slice dispatch token (JSON)")
+    p_sl.add_argument("--runner", default="claude", choices=["claude", "codex", "cursor", "agy", "muse", "gemma"])
+    p_sl.add_argument("--fallback-runners", default="", help="Comma-separated runners tried after --runner")
+    p_sl.add_argument("--prompt-file", default="")
+    p_sl.add_argument("--verify", default="", help="Verify command run in the worktree")
+    p_sl.add_argument("--base", default="HEAD")
+    p_sl.add_argument("--land", action="store_true", help="Fast-forward the current branch when verified")
+    p_sl.add_argument("--json", action="store_true", help="Output JSON")
+    p_sl.set_defaults(func=cmd_slice)
 
     args = parser.parse_args(argv)
     try:

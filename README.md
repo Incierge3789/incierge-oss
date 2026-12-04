@@ -1,13 +1,75 @@
 # incierge
 
+*Reverse cursed technique (反転術式) for your repo: break it on purpose, in a sandbox, before it breaks you.*
+
 [![PyPI](https://img.shields.io/pypi/v/incierge.svg)](https://pypi.org/project/incierge/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.9+-brightgreen.svg)](pyproject.toml)
 [![Python runtime dependencies: 0](https://img.shields.io/badge/python_runtime_deps-0-success.svg)](pyproject.toml)
 [![MCP Ready](https://img.shields.io/badge/MCP-JSON--RPC_2.0-orange.svg)](docs/mcp_tutorial.md)
-[![Self-Check Tests](https://img.shields.io/badge/tests-23%2F23_files_passing-brightgreen.svg)](scripts/run_tests.py)
 
-**A toolkit for governing autonomous coding agents (Open-Core v0.2.1). The Python package has zero runtime dependencies; prebuilt PyPI wheels for macOS, Linux, and Windows bundle the native Rust `incierge-kernel` binary (`serde`, `serde_json`, `sha2`, `hmac`, `hex`), with an automatic pure-Python fallback.**
+**Stop AI-written PRs and emergency zero-day hotpatches from blowing up production: a zero-dependency falsification quarantine and model-free auto-rollback harness.**
+
+- **Quarantine check**: apply a commit's diff in a throw-away git worktree and run your checks there, with model/API credentials stripped from the environment. Your working tree is never touched.
+- **Model-free rollback**: when your probe command fails, return the repo to a known-good ref. No LLM is called on this path (`model_calls` is reported in the output).
+- **Zero runtime dependencies** (Python 3.9+). Everything runs locally; no network access is needed for either command.
+
+## Quickstart (3 commands)
+
+```bash
+pip install incierge
+
+# 1. Does this commit survive a clean sandbox? (rc 0 pass / 1 fail / 2 unmeasurable)
+incierge quarantine check --repo . --sha HEAD --check "pytest -q"
+
+# 2. Probe fails? Go back to a known-good ref in one shot (drop --dry-run to actually roll back)
+incierge rollback --repo . --known-good HEAD~1 --probe "pytest -q" --dry-run
+```
+
+`quarantine check` applies the diff in a throw-away worktree and runs your checks with model credentials stripped. Exit code 0 means pass, 1 means a check failed, 2 means the result could not be measured (for example the commit or a check could not be run); 2 is never reported as a pass.
+
+Example output with `--json` (abridged):
+
+```json
+{"schema": "incierge.quarantine.v1", "result": "fail", "rc": 1, "model_calls": 0,
+ "items": [{"kind": "check", "id": "pytest -q", "result": "fail", "why": "exit 1", "rc": 1}],
+ "changed_paths": ["m.py"], "counts": {"pass": 0, "fail": 1, "unmeasurable": 0}}
+```
+
+`incierge rollback` runs your probe once; if the probe fails it resets to `--known-good`, and with `--dry-run` it only reports what it would do. Exit codes: 0 healthy (nothing to do), 3 recovered (rolled back and the probe passes), 1 still failing, 2 unmeasurable. Uncommitted work is preserved, and a repo in the middle of a merge or rebase is refused.
+
+## Open-Core vs Pro
+
+| | Free (Apache-2.0) | Pro | Team / Audit Pack |
+|---|---|---|---|
+| Quarantine check (`incierge quarantine check`) | yes | yes | yes |
+| One-shot model-free rollback (`incierge rollback`) | yes | yes | yes |
+| Guard MCP server, runtime hooks | yes | yes | yes |
+| Desired-state loop, Rust kernel, forensic scanner | yes | yes | yes |
+| Deterministic before/after oracle stage (`--oracles`: invariance / conservation / metamorphic) | no | yes | yes |
+| Continuous rollback reflex (`incierge rollback watch`) | no | yes | yes |
+| Priority support | no | yes | yes |
+| Tamper-evident audit evidence pack, multi-repo governance | no | no | yes |
+| License | Apache-2.0 | FSL-1.1-Apache-2.0 | FSL-1.1-Apache-2.0 |
+| Price | free | monthly or yearly (see checkout page) | monthly or yearly (see checkout page) |
+| Get it | `pip install incierge` | [Buy Pro](https://buy.stripe.com/PLACEHOLDER_PRO) | [Buy Team](https://buy.stripe.com/PLACEHOLDER_TEAM) |
+
+<!-- PLACEHOLDER: the two buy.stripe.com links above are NOT real Payment Links. Replace PLACEHOLDER_PRO and PLACEHOLDER_TEAM with the real links before release, and do not ship this README while either string remains. -->
+
+Pro features unlock with a license key in `INCIERGE_LICENSE_KEY`. The key is an Ed25519-signed token that is verified 100% offline (no phone-home, no network):
+
+```bash
+export INCIERGE_LICENSE_KEY=inc_lic_v1_...
+incierge license verify
+```
+
+See [`COMMERCIAL_BOUNDARY.md`](COMMERCIAL_BOUNDARY.md) for the exact boundary.
+
+---
+
+## What's in the box
+
+**A toolkit for governing autonomous coding agents (Open-Core v0.3.0). The Python package has zero runtime dependencies; prebuilt PyPI wheels for macOS, Linux, and Windows bundle the native Rust `incierge-kernel` binary (`serde`, `serde_json`, `sha2`, `hmac`, `hex`), with an automatic pure-Python fallback.**
 
 Machine-checked rules for autonomous software development workflows (`ask_human=false`: the agent is told not to ask for routine confirmation). Most checks are lexical or keyword rules, not semantic analysis; see the limits below. Licensed under **Apache-2.0** (see [`COMMERCIAL_BOUNDARY.md`](COMMERCIAL_BOUNDARY.md) for the Open-Core boundary):
 - **6-Runner Terrain-First Capacity Router (`incierge router`)**: Plans parallel slices and cross-family reviewers across `claude`, `codex`, `cursor`, `agy`, `muse`, and `gemma`. Host RAM is read from the OS but available RAM is estimated as 65% of it, and the per-runner quota windows (`reset_at_epoch`) are a built-in table: nothing meters real usage. It prints a plan; it does not launch anything. The local runners are named `muse` and `gemma` and are left out of the plan unless you pass `--include-local`; that flag only marks them as available, it does not probe any server. The quota table is static: every call assumes zero usage and a window that resets 5 hours from now.
@@ -20,7 +82,7 @@ Machine-checked rules for autonomous software development workflows (`ask_human=
 
 ---
 
-## ⚡ 5-Minute Quickstart
+## Extended Quickstart (offline showcase, no API key)
 
 ### 1. Installation
 Install `incierge` from PyPI (requires Python 3.9+), or install from the git tag / clone the repository:
@@ -29,7 +91,7 @@ Install `incierge` from PyPI (requires Python 3.9+), or install from the git tag
 pip install incierge
 
 # Or install from a release tag / clone locally:
-pip install "git+https://github.com/Incierge3789/incierge-oss@v0.2.1"
+pip install "git+https://github.com/Incierge3789/incierge-oss@v0.3.0"
 git clone https://github.com/Incierge3789/incierge-oss.git
 cd incierge-oss
 ```

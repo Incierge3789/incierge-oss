@@ -29,7 +29,6 @@ import argparse
 import hashlib
 import json
 import os
-import shlex
 import shutil
 import subprocess
 import sys
@@ -208,7 +207,7 @@ def run_slice(repo, token_raw, *, runner: str = "claude", fallback_runners: Opti
         ran_ok = False
         for name, template in configured:
             try:
-                argv = shlex.split(template.format(prompt_file=str(prompt_file), worktree=str(tree)))
+                argv = q.split_command(template.format(prompt_file=str(prompt_file), worktree=str(tree)))
             except (KeyError, IndexError, ValueError) as exc:
                 doc["attempts"].append({"runner": name, "result": "unmeasurable", "why": "the command template is unusable (%s)" % exc})
                 continue

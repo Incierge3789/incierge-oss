@@ -7,7 +7,9 @@ import io
 import json
 import os
 import pathlib
+import shlex
 import shutil
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -34,10 +36,16 @@ VERIFY_OK = '%s -c "print(\'1 check ok\')"' % PY
 VERIFY_RED = '%s -c "import sys; sys.exit(1)"' % PY
 
 
+def quote_arg(arg):
+    """One command word quoted for the OS the command runs on: POSIX shell quoting on POSIX, the Microsoft C runtime
+    quoting (`subprocess.list2cmdline`) on Windows, where a single-quoted word is not a quoted word."""
+    return subprocess.list2cmdline([arg]) if os.name == "nt" else shlex.quote(arg)
+
+
 def writer_template(rel, text):
     """A runner command template that writes `rel` in the worktree."""
     code = "import pathlib; p=pathlib.Path(%r); p.parent.mkdir(parents=True, exist_ok=True); p.write_text(%r)" % (rel, text)
-    return "%s -c %s" % (PY, __import__("shlex").quote(code))
+    return "%s -c %s" % (PY, quote_arg(code))
 
 
 class SliceBase(unittest.TestCase):

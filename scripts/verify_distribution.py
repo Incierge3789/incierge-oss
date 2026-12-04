@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""scripts/verify_distribution.py — Distribution Build & Wheel Cleanroom Smoke Test (v0.3.1).
+"""scripts/verify_distribution.py — Distribution Build & Wheel Cleanroom Smoke Test (v0.3.2).
 
 Verifies:
   1. Wheel (platform-native when `cargo` is present, plus universal `py3-none-any` fallback)
@@ -29,7 +29,7 @@ import zipfile
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIST_DIR = REPO_ROOT / "dist"
-EXPECTED_VERSION = "0.3.1"
+EXPECTED_VERSION = "0.3.2"
 
 
 def run_cmd(

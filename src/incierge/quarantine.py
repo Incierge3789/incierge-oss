@@ -24,7 +24,9 @@ exit code 0 pass / 1 fail / 2 unmeasurable.  ``INCIERGE_QUARANTINE_TIMEOUT_S`` b
 """
 from __future__ import annotations
 
+import ntpath
 import os
+import posixpath
 import re
 import shlex
 import shutil
@@ -67,15 +69,107 @@ def model_free_env(env: Optional[Dict[str, str]] = None) -> Dict[str, str]:
     return out
 
 
+def _on_windows() -> bool:
+    """Do commands run under Windows rules here? (one seam, so the Windows path is testable on any OS)"""
+    return os.name == "nt"
+
+
+_WINDOWS_EXE_SUFFIX = re.compile(r"\.(exe|cmd|bat|com|ps1)$", re.I)
+
+
+def command_name(token: str, *, windows: Optional[bool] = None) -> str:
+    """The program name a command word names. POSIX: ``os.path.basename`` of the word, unchanged. Windows (``windows``
+    defaults to ``_on_windows()``): the last component after ``\\`` or ``/``, without an executable suffix
+    (``.exe`` / ``.cmd`` / ``.bat`` / ``.com`` / ``.ps1``) and lower-cased, as Windows resolves names case-insensitively:
+    ``C:\\Tools\\PyTest.EXE`` names ``pytest``."""
+    if windows is None:
+        windows = _on_windows()
+    if not windows:
+        return posixpath.basename(str(token or ""))
+    return _WINDOWS_EXE_SUFFIX.sub("", ntpath.basename(str(token or ""))).lower()
+
+
 def is_model_command(argv: Sequence[str]) -> str:
     """The model runner a command starts ('' = none): the basename of any word of the command that is a model runner
-    (``env X=1 claude ...``, ``bash -c "codex exec"``, ``python3 -m mlx_lm``), looked at as a word, not a substring."""
+    (``env X=1 claude ...``, ``bash -c "codex exec"``, ``python3 -m mlx_lm``), looked at as a word, not a substring.
+    A Windows spelling (``C:\\npm\\claude.cmd``, ``Codex.EXE``) is refused on every OS: refusing is the safe side."""
     for word in [str(a) for a in argv or []]:
         for tok in re.split(r"[\s;&|()]+", word):
-            name = Path(tok).name if tok else ""
-            if name in MODEL_RUNNERS:
-                return name
+            if not tok:
+                continue
+            for name in (Path(tok).name, command_name(tok, windows=True)):
+                if name in MODEL_RUNNERS:
+                    return name
     return ""
+
+
+# ---------------------------------------------------------------- splitting a command string into argv
+
+def _split_windows(command: str) -> List[str]:
+    """Split ``command`` the way the Microsoft C runtime builds ``argv`` (the inverse of ``subprocess.list2cmdline``,
+    which is how ``subprocess`` passes a list on Windows, so the child receives exactly these words):
+
+    * words are separated by spaces / tabs outside double quotes; ``"..."`` groups, and may sit inside a word;
+    * a backslash is literal unless a run of backslashes ends at a double quote: 2n backslashes + ``"`` give n
+      backslashes and the quote opens / closes, 2n+1 backslashes + ``"`` give n backslashes and a literal ``"``;
+    * inside quotes ``""`` is a literal ``"``;
+    * single quotes are ordinary characters.
+
+    ``C:\\Python\\python.exe -c "print('x')"`` -> ``['C:\\Python\\python.exe', '-c', "print('x')"]``. An unclosed
+    double quote raises ``ValueError`` (as ``shlex.split`` does), so it is reported as unparsable, never guessed."""
+    args: List[str] = []
+    buf: List[str] = []
+    in_word = in_quotes = False
+    i, n = 0, len(command)
+    while i < n:
+        c = command[i]
+        if c == "\\":
+            j = i
+            while j < n and command[j] == "\\":
+                j += 1
+            run = j - i
+            if j < n and command[j] == '"':
+                buf.append("\\" * (run // 2))
+                if run % 2:
+                    buf.append('"')
+                    j += 1
+            else:
+                buf.append("\\" * run)
+            i, in_word = j, True
+            continue
+        if c == '"':
+            if in_quotes and i + 1 < n and command[i + 1] == '"':
+                buf.append('"')
+                i += 2
+            else:
+                in_quotes = not in_quotes
+                i += 1
+            in_word = True
+            continue
+        if c in " \t" and not in_quotes:
+            if in_word:
+                args.append("".join(buf))
+                buf, in_word = [], False
+            i += 1
+            continue
+        buf.append(c)
+        in_word = True
+        i += 1
+    if in_quotes:
+        raise ValueError("No closing quotation")
+    if in_word:
+        args.append("".join(buf))
+    return args
+
+
+def split_command(command: str, *, windows: Optional[bool] = None) -> List[str]:
+    """A command string -> argv, with the quoting rules of the OS the command runs on: POSIX shell rules
+    (``shlex.split``) on POSIX, Microsoft C runtime rules (``_split_windows``) on Windows. POSIX rules on Windows read a
+    backslash as an escape and turned ``C:\\Python\\python.exe`` into ``C:Pythonpython.exe``, which cannot start.
+    ``windows`` defaults to ``_on_windows()`` (``os.name == "nt"``). Raises ``ValueError`` on an unclosed quote."""
+    if windows is None:
+        windows = _on_windows()
+    return _split_windows(command) if windows else shlex.split(command)
 
 
 # ---------------------------------------------------------------- running a command (bounded, model-free)
@@ -110,12 +204,11 @@ def runs_pytest(argv: Sequence[str]) -> bool:
     tokens: list = []
     for a in argv:
         try:
-            tokens.extend(shlex.split(str(a)))
+            tokens.extend(split_command(str(a)))
         except ValueError:
             tokens.extend(str(a).split())
     for i, t in enumerate(tokens):
-        base = os.path.basename(t)
-        if base in ("pytest", "py.test"):
+        if command_name(t) in ("pytest", "py.test"):
             return True
         if t == "pytest" and i > 0 and tokens[i - 1] == "-m":
             return True
@@ -150,7 +243,7 @@ def run_check(command: str, cwd: str, *, runner: Optional[Runner] = None, timeou
     started); a run that measured nothing is unmeasurable; rc 0 is a pass; any other measured rc is a fail."""
     item = {"kind": "check", "id": command, "result": "unmeasurable", "why": "", "rc": None}
     try:
-        argv = shlex.split(command)
+        argv = split_command(command)
     except ValueError as exc:
         item["why"] = "the check command cannot be parsed (%s)" % exc
         return item
@@ -191,11 +284,27 @@ def _git(repo, *args, timeout=300, inp=None):
     return cp.returncode, cp.stdout, cp.stderr
 
 
+def git_diff_text(repo, *args, timeout=300) -> Tuple[int, str, str]:
+    """``git diff ARGS`` with its output kept byte for byte: no newline translation (text-mode pipes turn ``\\r\\n``
+    into ``\\n``, which breaks the patch of a file with CRLF content), and bytes that are not UTF-8 survive as
+    surrogates (``write_patch`` writes them back unchanged)."""
+    cp = subprocess.run(["git", "-C", str(repo), "diff", *args], capture_output=True, timeout=timeout, check=False)
+    return (cp.returncode, cp.stdout.decode("utf-8", "surrogateescape"),
+            cp.stderr.decode("utf-8", "replace"))
+
+
+def write_patch(path: Path, text: str) -> None:
+    """Write a patch exactly as read: no newline translation. A text-mode write on Windows turned every ``\\n`` into
+    ``\\r\\n``, so a line ending without a newline (``\\ No newline at end of file``) kept a stray ``\\r`` and the
+    patch no longer applied."""
+    Path(path).write_bytes(text.encode("utf-8", "surrogateescape"))
+
+
 def resolve_diff(repo: Path, patch: Optional[Path], rng: Optional[str], sha: Optional[str]) -> Tuple[str, str, str]:
     """(base_sha, patch_text, why): the commit the patch applies to and the patch. why != '' = could not be read."""
     if patch is not None:
         try:
-            text = Path(patch).read_text(encoding="utf-8")
+            text = Path(patch).read_bytes().decode("utf-8")   # as git apply reads it: no newline translation
         except (OSError, UnicodeDecodeError) as exc:
             return "", "", "unreadable: patch %s (%s)" % (patch, type(exc).__name__)
         rc, out, err = _git(repo, "rev-parse", "--verify", "HEAD^{commit}")
@@ -208,7 +317,7 @@ def resolve_diff(repo: Path, patch: Optional[Path], rng: Optional[str], sha: Opt
     rc, base, err = _git(repo, "rev-parse", "--verify", "%s^{commit}" % a)
     if rc != 0:
         return "", "", "unreadable: %s is not a commit (%s)" % (a, err.strip()[:120])
-    rc, out, err = _git(repo, "diff", "--binary", "%s..%s" % (a, b))
+    rc, out, err = git_diff_text(repo, "--binary", "%s..%s" % (a, b))
     if rc != 0:
         return "", "", "unreadable: the range could not be read (%s)" % err.strip()[:120]
     return base.strip(), out, ""
@@ -268,7 +377,7 @@ def quarantine_check(repo, *, patch=None, rng: Optional[str] = None, sha: Option
         if rc != 0:
             return done("unmeasurable", "the isolated worktree was not created: %s" % err.strip()[:160])
         pf = parent / "quarantine.diff"
-        pf.write_text(text, encoding="utf-8")
+        write_patch(pf, text)
         rc, _, err = _git(tree, "apply", "--whitespace=nowarn", str(pf))
         if rc != 0:
             return done("unmeasurable", "the patch does not apply to %s: %s" % (base[:12], err.strip()[:200]))

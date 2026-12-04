@@ -6,6 +6,24 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Until 1
 a minor version may contain breaking changes; they are listed under **Changed** or
 **Removed** with the migration step.
 
+## [0.3.2] - 2026-12-04
+
+Fixes `quarantine check`, `rollback`, `rollback watch`, `--oracles` and `slice` on Windows. POSIX behaviour is unchanged
+except for the two patch-byte points below.
+
+### Fixed
+- Windows: check, probe and runner command strings were split with POSIX shell rules, which read every backslash as an
+  escape, so a program path such as `C:\Python\python.exe` could not start and every check was reported unmeasurable.
+  Commands are now split with the rules of the OS they run on (`incierge.quarantine.split_command`: POSIX shell rules on
+  POSIX, Microsoft C runtime rules on Windows, the inverse of `subprocess.list2cmdline`). An unclosed quote is still
+  reported as unparsable, never guessed.
+- Windows: `pytest.exe` / `PyTest.EXE` are recognised as pytest (a run that collected nothing stays unmeasurable), and a
+  model runner spelled the Windows way (`C:\npm\claude.cmd`, `Codex.EXE`) is refused on every OS.
+- Patches are carried byte for byte: `quarantine` reads `git diff` output and writes the patch file without newline
+  translation, and `rollback` keeps its `uncommitted.patch` backup the same way. On Windows a text-mode write turned
+  `\n` into `\r\n`, so a file without a final newline no longer applied. As a consequence, on every OS a patch file
+  containing `\r` is passed to `git apply` unchanged, and a range whose files have CRLF content now applies.
+
 ## [0.3.1] - 2026-12-04
 
 Repositions the project as an OS / runtime security toolkit and makes every feature Apache-2.0.

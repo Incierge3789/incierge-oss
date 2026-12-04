@@ -113,8 +113,8 @@ def git_switch(repo, commit: str, *, backup_root: Optional[Path] = None) -> dict
                 dst = bk / rel
                 dst.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copy2(str(src), str(dst))
-        _, patch, _ = _git(repo, "diff", "HEAD")
-        (bk / "uncommitted.patch").write_text(patch, encoding="utf-8")
+        _, patch, _ = q.git_diff_text(repo, "HEAD")
+        q.write_patch(bk / "uncommitted.patch", patch)   # byte for byte, so the backup applies again
     stash = ""
     rc, _, err = _git(repo, "reset", "--keep", commit)
     if rc != 0:

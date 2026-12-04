@@ -51,10 +51,10 @@ Example output with `--json` (abridged):
 | Priority support | no | yes | yes |
 | Tamper-evident audit evidence pack, multi-repo governance | no | no | yes |
 | License | Apache-2.0 | FSL-1.1-Apache-2.0 | FSL-1.1-Apache-2.0 |
-| Price | free | monthly or yearly (see checkout page) | monthly or yearly (see checkout page) |
-| Get it | `pip install incierge` | [Buy Pro](https://buy.stripe.com/PLACEHOLDER_PRO) | [Buy Team](https://buy.stripe.com/PLACEHOLDER_TEAM) |
+| Price | free | monthly or yearly ([prices](https://incierge.jp/pro/)) | monthly or yearly ([prices](https://incierge.jp/pro/)) |
+| Get it | `pip install incierge` | Pro [Monthly](https://checkout.stripe.com/c/pay/prctbl_1UintcCWjv1lGxMYaWooK9xh/prctblitm_VkIUMQSKZljBqm) · [Yearly](https://checkout.stripe.com/c/pay/prctbl_1UintcCWjv1lGxMYaWooK9xh/prctblitm_VkIUVfzKblDBns) | Team [Monthly](https://checkout.stripe.com/c/pay/prctbl_1UinvGCWjv1lGxMYnFEiKOWS/prctblitm_VkIWFSM0qegU39) · [Yearly](https://checkout.stripe.com/c/pay/prctbl_1UinvGCWjv1lGxMYnFEiKOWS/prctblitm_VkIWQ8zEo7V930) |
 
-<!-- PLACEHOLDER: the two buy.stripe.com links above are NOT real Payment Links. Replace PLACEHOLDER_PRO and PLACEHOLDER_TEAM with the real links before release, and do not ship this README while either string remains. -->
+Cancel, download receipts or manage billing yourself in the [Billing Portal](https://billing.stripe.com/p/login/7sY00i25H5whdQvg1n8ww00).
 
 Pro features unlock with a license key in `INCIERGE_LICENSE_KEY`. The key is an Ed25519-signed token that is verified 100% offline (no phone-home, no network):
 

@@ -12,8 +12,8 @@ Token (env ``INCIERGE_LICENSE_KEY`` or ``incierge license verify --token-file``)
   base64url text as transmitted, NOT the decoded JSON — so JSON whitespace/ordering can never be re-interpreted
   after signing). ``sig`` is the 64-byte Ed25519 (RFC 8032, pure EdDSA, no prehash, no context) signature.
 
-Trust anchor: ``TRUSTED_KEYRING`` (key_id -> 32-byte public key, hex) embedded below. No production public key is
-embedded in this build, so the shipped keyring is EMPTY and every token fails closed with ``no_trusted_key``. There is deliberately NO environment / file path that supplies a public key: such a
+Trust anchor: ``TRUSTED_KEYRING`` (key_id -> 32-byte public key, hex) embedded below. It holds exactly one
+production public key, ``prod-2026-01``; a token naming any other key_id fails closed with ``unknown_key_id``. There is deliberately NO environment / file path that supplies a public key: such a
 path would let anyone forge licenses. Tests pass ``keyring=`` to :func:`verify_license` instead. No private key and
 no signer live in this module (a pure-Python signer exists only in the test helpers).
 
@@ -43,9 +43,11 @@ TOKEN_PREFIX = "inc_lic_v1_"
 ALG = "ed25519"
 CLOCK_SKEW_S = 300     # iat may lie this far in the future (clock drift between issuer and customer host)
 
-# key_id -> 32-byte Ed25519 public key (64 hex chars). EMPTY until a release embeds the production public key;
-# add the public half here in a reviewed commit, never a private key.
-TRUSTED_KEYRING: dict[str, str] = {}
+# key_id -> 32-byte Ed25519 public key (64 hex chars). Public halves only, added in a reviewed commit; a private key
+# never appears here.
+TRUSTED_KEYRING: dict[str, str] = {
+    "prod-2026-01": "b434018129848a93f71109e4c250a12e8b269b1d01c2af02ef66c0aa79663a32",
+}
 
 REASONS = (
     "ok", "missing", "malformed", "bad_base64", "bad_json", "bad_fields", "alg_mismatch", "no_trusted_key",

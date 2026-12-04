@@ -12,7 +12,7 @@ from typing import Mapping, Optional, Tuple
 from incierge import licensing
 
 PRO_TIERS = ("pro", "team", "enterprise")
-PURCHASE_URL = "https://buy.stripe.com/PLACEHOLDER_PRO"
+PURCHASE_URL = "https://checkout.stripe.com/c/pay/prctbl_1UintcCWjv1lGxMYaWooK9xh/prctblitm_VkIUMQSKZljBqm"
 RC_REFUSED = 2
 
 

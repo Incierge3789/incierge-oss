@@ -81,7 +81,9 @@ class TestGate(unittest.TestCase):
                 rc, out, err = run_cli(argv)
                 self.assertEqual(rc, 2, argv)
                 self.assertIn("incierge license verify", err)
-                self.assertIn("https://buy.stripe.com/PLACEHOLDER_PRO", err)
+                self.assertIn("https://checkout.stripe.com/c/pay/prctbl_1UintcCWjv1lGxMYaWooK9xh/prctblitm_VkIUMQSKZljBqm", err)
+                self.assertEqual(gate.PURCHASE_URL, "https://checkout.stripe.com/c/pay/prctbl_1UintcCWjv1lGxMYaWooK9xh/prctblitm_VkIUMQSKZljBqm")
+                self.assertNotIn("PLACEHOLDER", gate.PURCHASE_URL)
                 self.assertEqual(out, "", "nothing is run before the gate")
 
     def test_valid_pro_license_passes_the_gate(self):
@@ -96,12 +98,12 @@ class TestGate(unittest.TestCase):
             self.assertFalse(gate.check_pro(token=MALFORMED, now=NOW)[0], "malformed")
             _pub, other = g.ed_pub_and_sign(b"y" * 32)
             self.assertFalse(gate.check_pro(token=g.mint(NOW, sign=other), now=NOW)[0], "wrong signer")
-        self.assertFalse(gate.check_pro(token=g.mint(NOW), now=NOW)[0], "empty embedded keyring: no_trusted_key")
+        self.assertFalse(gate.check_pro(token=g.mint(NOW), now=NOW)[0], "embedded keyring trusts only prod-2026-01")
 
     def test_a_valid_license_that_the_build_does_not_trust_is_refused_by_the_cli(self):
         rc, _, err = run_cli(["quarantine", "check", "--sha", "HEAD", "--oracles"], env=pro_env())
         self.assertEqual(rc, 2)
-        self.assertIn("no_trusted_key", err)
+        self.assertIn("unknown_key_id", err)
 
 
 class TestOracleStage(ProRepo):

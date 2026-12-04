@@ -62,16 +62,22 @@ class TestVerify(unittest.TestCase):
         self.assertTrue(res.valid)
         self.assertEqual(res.claims["tier"], "pro")
 
-    def test_empty_embedded_keyring_fails_closed_no_trusted_key(self):
-        self.assertEqual(lic.TRUSTED_KEYRING, {}, "this build embeds no public key")
+    def test_embedded_keyring_is_exactly_the_production_public_key(self):
+        # one entry only: a leftover test key or a second issuer would widen who can mint licenses
+        self.assertEqual(lic.TRUSTED_KEYRING, {"prod-2026-01": "b434018129848a93f71109e4c250a12e8b269b1d01c2af02ef66c0aa79663a32"})
+
+    def test_embedded_keyring_refuses_tokens_not_signed_by_the_production_key(self):
         res = lic.verify_license(g.mint(NOW), now=NOW)
         self.assertFalse(res.valid)
-        self.assertEqual(res.reason, "no_trusted_key")
+        self.assertEqual(res.reason, "unknown_key_id")
+        forged = lic.verify_license(g.mint(NOW, key_id="prod-2026-01"), now=NOW)
+        self.assertFalse(forged.valid)
+        self.assertEqual(forged.reason, "bad_signature")
 
     def test_no_environment_or_file_path_supplies_a_key(self):
         with mock.patch.dict(os.environ, {"INCIERGE_LICENSE_PUBKEY": g.PUB.hex(), "INCIERGE_TRUSTED_KEYRING": json.dumps(g.KEYRING)}):
             res = lic.verify_license(g.mint(NOW), now=NOW)
-        self.assertEqual(res.reason, "no_trusted_key")
+        self.assertEqual(res.reason, "unknown_key_id")
 
     def test_negative_controls_each_have_their_own_reason(self):
         good = g.mint(NOW)
@@ -103,13 +109,13 @@ class TestCli(unittest.TestCase):
         self.assertEqual(rc, 1)
         self.assertEqual(json.loads(out)["reason"], "missing")
 
-    def test_token_file_with_empty_keyring_fails_closed(self):
+    def test_token_file_signed_by_an_untrusted_key_fails_closed(self):
         with tempfile.TemporaryDirectory() as td:
             p = pathlib.Path(td) / "tok"
             p.write_text(g.mint(NOW), encoding="utf-8")
             rc, out, _ = run_cli(["license", "verify", "--token-file", str(p), "--json"])
         self.assertEqual(rc, 1)
-        self.assertEqual(json.loads(out)["reason"], "no_trusted_key")
+        self.assertEqual(json.loads(out)["reason"], "unknown_key_id")
 
     def test_token_file_with_trusted_key_is_valid(self):
         with tempfile.TemporaryDirectory() as td:

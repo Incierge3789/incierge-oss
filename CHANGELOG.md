@@ -35,8 +35,8 @@ dependencies; the Rust kernel crate adds `libc` (peer credentials of the identit
   probe run. Uncommitted work is backed up and stashed, never discarded. Exit 0 healthy / 1 failed /
   2 unmeasurable / 3 rolled back and recovered.
 - `incierge license verify [--token-file F]`: offline Ed25519 license check (`INCIERGE_LICENSE_KEY`).
-  The embedded keyring is empty in this build, so every token fails closed as `no_trusted_key`; no
-  environment variable or file can supply a public key.
+  The embedded keyring holds one production public key (`prod-2026-01`); a token signed by any other
+  key fails closed, and no environment variable or file can supply a public key.
 - Pro commands (new directory `src/incierge/pro/`, **FSL-1.1-Apache-2.0**, see `LICENSE-FSL` and
   `COMMERCIAL_BOUNDARY.md`): `incierge quarantine check --oracles` and `incierge rollback watch`.
   Without a valid license they exit 2.

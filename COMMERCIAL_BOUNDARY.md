@@ -55,7 +55,15 @@ exit with status 2 and say how to get a license.
 
 The one-shot forms, `incierge quarantine check` (with your own `--check` commands) and
 `incierge rollback --probe ... --known-good ...`, are **not** Pro: they stay in Tier 1
-under Apache-2.0. Purchase: https://buy.stripe.com/PLACEHOLDER_PRO
+under Apache-2.0.
+
+Purchase:
+
+- Pro — Monthly: https://checkout.stripe.com/c/pay/prctbl_1UintcCWjv1lGxMYaWooK9xh/prctblitm_VkIUMQSKZljBqm
+- Pro — Yearly: https://checkout.stripe.com/c/pay/prctbl_1UintcCWjv1lGxMYaWooK9xh/prctblitm_VkIUVfzKblDBns
+- Team — Monthly: https://checkout.stripe.com/c/pay/prctbl_1UinvGCWjv1lGxMYnFEiKOWS/prctblitm_VkIWFSM0qegU39
+- Team — Yearly: https://checkout.stripe.com/c/pay/prctbl_1UinvGCWjv1lGxMYnFEiKOWS/prctblitm_VkIWQ8zEo7V930
+- Billing Portal (cancel, receipts, billing management): https://billing.stripe.com/p/login/7sY00i25H5whdQvg1n8ww00
 
 ---
 

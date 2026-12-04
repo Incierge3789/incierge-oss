@@ -48,7 +48,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
 Real response to `initialize`:
 
 ```json
-{"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {"listChanged": false}}, "serverInfo": {"name": "incierge-sandbox", "version": "0.3.2"}}}
+{"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {"listChanged": false}}, "serverInfo": {"name": "incierge-sandbox", "version": "0.4.0"}}}
 ```
 
 `tools/list` returns the two tools above, each with a JSON-Schema `inputSchema`.
@@ -153,7 +153,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
               '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' | incierge guard-mcp --repo .
 ```
 
-`initialize` answers `serverInfo` `{"name": "incierge-guard", "version": "0.3.2"}`.
+`initialize` answers `serverInfo` `{"name": "incierge-guard", "version": "0.4.0"}`.
 
 The decision log is hash-chained: tamper-evident, not tamper-proof. Decision-record locking needs
 POSIX `fcntl`.

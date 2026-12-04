@@ -6,6 +6,38 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Until 1
 a minor version may contain breaking changes; they are listed under **Changed** or
 **Removed** with the migration step.
 
+## [0.4.0] - Unreleased (release candidate)
+
+Adds a post-quantum hybrid signature verification primitive and OS-level isolation for `quarantine check`, each with
+known-answer tests and negative controls. Existing Ed25519 tokens and existing quarantine calls behave as before.
+
+### Added
+- `incierge.mldsa`: pure-Python FIPS 204 ML-DSA verification (ML-DSA-44 / 65 / 87), pure and internal interfaces,
+  exact key and signature lengths, every FIPS 204 malformed-hint rejection. No new dependency (`dependencies = []`).
+  Checked against NIST ACVP ML-DSA sigVer vectors (FIPS 204), expected-pass and expected-fail cases.
+- `incierge.crypto_agility`: an algorithm registry (`ed25519`, `ml-dsa-44|65|87`, `ml-dsa-44|65|87+ed25519`) and a
+  composite verifier that accepts only when every component verifies. Both components sign a domain-separated message
+  that binds the composite id, so a component cannot be stripped and replayed as a single-algorithm signature.
+  Unknown algorithm, missing component, wrong key or signature length, policy downgrade and an invalid component each
+  fail closed with their own reason code; hostile input never raises. See `docs/pqc_hybrid_signatures.md`.
+- `incierge.licensing`: keyring entries may declare an algorithm (`{"alg": ..., "key": hex}`; a plain hex string is
+  still Ed25519). A key registered as hybrid refuses an Ed25519-only token (`policy_downgrade`).
+- `incierge.isolation`: isolation backends for quarantine checks: macOS `sandbox-exec` (generated profile: no writes
+  outside the quarantine worktree, no reads of credential locations, no network), Linux `bwrap` (and `unshare -rn`,
+  network only, reported as degraded), and an env-only fallback that always reports itself `degraded`. Every mode
+  scrubs credentials from the environment. The backend is chosen by a runtime probe that performs the forbidden
+  actions and observes whether they happened; a probe that could not run is `unmeasurable`, never a pass.
+- `quarantine check --isolation auto|require|off` (env `INCIERGE_QUARANTINE_ISOLATION`): the result carries
+  `isolation = {backend, level, guarantees}`. `require` runs nothing unless the level is `isolated` (fail closed).
+- `python -m incierge.bench_isolation`: a reproducible benchmark that runs five attacks (write outside the worktree,
+  symlink escape, credential read, loopback connect, env leak) with and without isolation and measures the overhead.
+  It passes only if every attack succeeds without isolation and is blocked with it; a vacuous control is
+  `unmeasurable`. `--weaken network|write|secret` removes one rule and must turn the verdict to `fail`.
+  Measured values: `docs/isolation_benchmark.md`.
+
+### Notes
+- The oracle stage of `quarantine check` is not wrapped by the isolation backend (`stage_covered: false`).
+
 ## [0.3.2] - 2026-12-04
 
 Fixes `quarantine check`, `rollback`, `rollback watch`, `--oracles` and `slice` on Windows. POSIX behaviour is unchanged

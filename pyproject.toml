@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "incierge"
-version = "0.3.2"
+version = "0.4.0"
 description = "Lightweight process/worktree isolation, deterministic patch quarantine, model-free auto-rollback and offline cryptographic verification primitives (OS / runtime security toolkit)"
 readme = "README.md"
 requires-python = ">=3.9"

@@ -12,9 +12,11 @@
 Stop untrusted patches (machine-written pull requests, emergency zero-day hotpatches) from blowing up production: a zero-dependency falsification quarantine and model-free auto-rollback harness.
 
 - **Worktree isolation**: a commit's diff is applied in a throw-away `git worktree` and your checks run there in child processes, with model/API credentials stripped from their environment. Your working tree is never touched.
+- **OS process isolation for checks**: on macOS (`sandbox-exec`) and Linux (`bwrap`) the checks also run with no writes outside the worktree, no reads of credential locations and no network. The level is measured at runtime and reported (`isolated` / `degraded` / `unmeasurable`); `--isolation require` refuses to run unless it is `isolated`. `python -m incierge.bench_isolation` measures the effect and the overhead ([docs/isolation_benchmark.md](docs/isolation_benchmark.md)).
 - **Deterministic patch quarantine**: your own check commands, plus an optional before/after oracle stage (`--oracles`: invariance, conservation and metamorphic oracles judged on the base tree and on the patched tree). Pass / fail / unmeasurable, and unmeasurable is never reported as a pass.
 - **Model-free rollback**: when your probe command fails, return the repo to a known-good ref, once or continuously (`rollback watch`). No LLM is called on this path (`model_calls` is reported in the output).
 - **Offline cryptographic verification**: `incierge license verify` checks an Ed25519-signed token against an embedded public key, in pure Python with no network access. It is an optional primitive; no command needs it.
+- **Post-quantum hybrid signatures (crypto-agility)**: pure-Python FIPS 204 ML-DSA verification and a composite `ML-DSA + Ed25519` verifier that accepts only when both signatures verify; algorithms are registered by id, and downgrades, missing or tampered components and unknown algorithms fail closed ([docs/pqc_hybrid_signatures.md](docs/pqc_hybrid_signatures.md)).
 - **Zero runtime dependencies** (Python 3.9+). Everything runs locally; no network access is needed for any of the commands above.
 
 ## Quickstart (3 commands)
@@ -64,7 +66,7 @@ See [`COMMERCIAL_BOUNDARY.md`](COMMERCIAL_BOUNDARY.md) for the licensing stateme
 
 ## What's in the box
 
-**An OS / runtime security toolkit (v0.3.2). The Python package has zero runtime dependencies; prebuilt PyPI wheels for macOS, Linux, and Windows bundle the native Rust `incierge-kernel` binary (`serde`, `serde_json`, `sha2`, `hmac`, `hex`), with an automatic pure-Python fallback.**
+**An OS / runtime security toolkit (v0.4.0). The Python package has zero runtime dependencies; prebuilt PyPI wheels for macOS, Linux, and Windows bundle the native Rust `incierge-kernel` binary (`serde`, `serde_json`, `sha2`, `hmac`, `hex`), with an automatic pure-Python fallback.**
 
 Machine-checked rules for autonomous software development workflows (`ask_human=false`: the agent is told not to ask for routine confirmation). Most checks are lexical or keyword rules, not semantic analysis; see the limits below. Everything is licensed under **Apache-2.0** (see [`COMMERCIAL_BOUNDARY.md`](COMMERCIAL_BOUNDARY.md)):
 - **6-Runner Terrain-First Capacity Router (`incierge router`)**: Plans parallel slices and cross-family reviewers across `claude`, `codex`, `cursor`, `agy`, `muse`, and `gemma`. Host RAM is read from the OS but available RAM is estimated as 65% of it, and the per-runner quota windows (`reset_at_epoch`) are a built-in table: nothing meters real usage. It prints a plan; it does not launch anything. The local runners are named `muse` and `gemma` and are left out of the plan unless you pass `--include-local`; that flag only marks them as available, it does not probe any server. The quota table is static: every call assumes zero usage and a window that resets 5 hours from now.
@@ -86,7 +88,7 @@ Install `incierge` from PyPI (requires Python 3.9+), or install from the git tag
 pip install incierge
 
 # Or install from a release tag / clone locally:
-pip install "git+https://github.com/Incierge3789/incierge-oss@v0.3.2"
+pip install "git+https://github.com/Incierge3789/incierge-oss@v0.4.0"
 git clone https://github.com/Incierge3789/incierge-oss.git
 cd incierge-oss
 ```
@@ -269,7 +271,9 @@ make check
 | `src/incierge/broker/` | Concurrent Git lock broker and PID liveness supervisor |
 | `src/incierge/quarantine.py`, `src/incierge/oracles.py` | Patch quarantine in a throw-away worktree and its deterministic before/after oracle stage |
 | `src/incierge/rollback.py`, `src/incierge/rollback_watch.py` | One-shot and continuous model-free rollback reflex |
-| `src/incierge/licensing.py` | Offline Ed25519 signed-token verifier (pure Python, embedded public key) |
+| `src/incierge/licensing.py` | Offline signed-token verifier (Ed25519 or hybrid ML-DSA + Ed25519; pure Python, embedded public key) |
+| `src/incierge/mldsa.py`, `src/incierge/crypto_agility.py` | Pure-Python FIPS 204 ML-DSA verification and the algorithm registry / composite (AND) verifier |
+| `src/incierge/isolation.py`, `src/incierge/bench_isolation.py` | OS isolation backends for quarantine checks (sandbox-exec / bwrap / env-only) and the isolation benchmark |
 | `COMMERCIAL_BOUNDARY.md`, `CLA.md`, `TRADEMARK.md` | Licensing statement (all Apache-2.0), contributor license agreement, and trademark policy |
 | `docs/mcp_tutorial.md` | Configuration guide for the local stdio IPC adapters (MCP-compatible clients) |
 | `docs/architecture.md` | In-depth architectural specification and formal boundary definitions |

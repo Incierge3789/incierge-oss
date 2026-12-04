@@ -1,0 +1,4 @@
+# Reviewed false positives (one fingerprint per finding; the rules themselves are not changed).
+# crates/incierge-kernel/src/bus_protocol.rs:687 — the packet fixture's idempotency key is built from the fixture's
+# thread id and runner id; it is test data, not a credential. (2026-12-04)
+75951dabfe9d112d725b8c462696c9a92b6c617a:crates/incierge-kernel/src/bus_protocol.rs:generic-api-key:687

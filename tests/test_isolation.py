@@ -14,10 +14,6 @@ import tempfile
 import unittest
 from unittest import mock
 
-from incierge import bench_isolation as bench
-from incierge import isolation as iso
-from incierge import quarantine as q
-
 import importlib.util
 
 
@@ -28,7 +24,11 @@ def _load_helper():
     return mod
 
 
-g = _load_helper()
+g = _load_helper()                      # puts src/ on sys.path, so the file also runs as a script (run_tests.py)
+
+from incierge import bench_isolation as bench  # noqa: E402
+from incierge import isolation as iso  # noqa: E402
+from incierge import quarantine as q  # noqa: E402
 PY = sys.executable
 DARWIN = platform.system() == "Darwin"
 LINUX = platform.system() == "Linux"
@@ -162,7 +162,7 @@ class ProfileAndArgv(unittest.TestCase):
             self.assertEqual(argv[i - 2: i], ["--ro-bind", "/dev/null"])
         # deterministic on every OS: credential paths outside /tmp get their own mount
         synth = iso.make_spec(spec.worktree, spec.private_dir, secret_paths=["/srv/fake-secrets"],
-                              real_home="/home/fake-user")                    # outside /tmp on every OS
+                              real_home="/srv/fake-account")                    # outside /tmp on every OS
         fake = iso.bwrap_argv(synth, ["true"], bwrap="bwrap", exists=lambda p: True,
                               isdir=lambda p: not p.endswith(".netrc"))
         outside = [p for p in synth.credential_paths() if not p.startswith(("/tmp/", "/proc/", "/dev/"))]

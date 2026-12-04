@@ -1,0 +1,7 @@
+# GitGuardian: tests/fixtures/hybrid_vectors.json holds the composite ML-DSA + Ed25519 PUBLIC keys and signatures of
+# throw-away test keys whose seeds are derived from public labels ("no_private_keys": true). Reviewed false positive,
+# the same one pinned in .gitleaksignore (2026-12-04).
+version: 2
+secret:
+  ignored_paths:
+    - tests/fixtures/hybrid_vectors.json

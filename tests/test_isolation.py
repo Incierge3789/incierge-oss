@@ -110,8 +110,9 @@ class ProfileAndArgv(unittest.TestCase):
         spec = iso.make_spec(link, pathlib.Path(self.tmp) / "priv")
         self.assertEqual(spec.worktree, os.path.realpath(real))
         prof = iso.build_sbpl(spec)
-        self.assertIn(os.path.realpath(real), prof)
-        self.assertNotIn(str(link) + '"', prof)
+        # compare in the profile's own quoting: a Windows path's backslashes are doubled in an SBPL literal
+        self.assertIn(iso.sbpl_quote(os.path.realpath(real)), prof)
+        self.assertNotIn(iso.sbpl_quote(str(link)), prof)
 
     def test_profile_denies_and_weaken_removes_exactly_one_rule(self):
         spec = make_spec(self.tmp)
@@ -535,7 +536,7 @@ class OracleStageIsolation(unittest.TestCase):
         self.assertIs(doc["isolation"]["stage_covered"], True)
         oracle_calls = [c for c in self.calls if "run" in c["argv"] and "--specs-file" in c["argv"]]
         self.assertEqual(len(oracle_calls), 2, "patched tree and base tree: %r" % self.calls)
-        roots = sorted(c["argv"][c["argv"].index("--root") + 1].rsplit("/", 1)[-1] for c in oracle_calls)
+        roots = sorted(pathlib.PurePath(c["argv"][c["argv"].index("--root") + 1]).name for c in oracle_calls)
         self.assertEqual(roots, ["base", "tree"])
         for c in oracle_calls:
             root = c["argv"][c["argv"].index("--root") + 1]

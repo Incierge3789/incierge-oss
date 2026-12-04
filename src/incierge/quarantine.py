@@ -21,6 +21,13 @@ and never started.
 
 CLI: ``incierge quarantine check --repo PATH (--sha X | --range A..B | --patch FILE) --check "CMD" [--check ...] [--json]``
 exit code 0 pass / 1 fail / 2 unmeasurable.  ``INCIERGE_QUARANTINE_TIMEOUT_S`` bounds the whole run (default 600).
+
+Isolation (``incierge.isolation``): the ``--check`` commands run under the strongest OS isolation that a runtime probe
+confirms (macOS sandbox-exec, Linux bwrap / unshare), with a scrubbed environment and a private HOME / TMPDIR. The result
+carries ``isolation = {backend, level, guarantees}``; ``level`` is ``isolated`` / ``degraded`` / ``unmeasurable``, so a
+caller can see a run that was only env-scrubbed. ``--isolation require`` (or ``INCIERGE_QUARANTINE_ISOLATION=require``,
+``require_isolation=True``) refuses to run any check unless the level is ``isolated`` (fail closed: unmeasurable).
+The oracle ``stage`` is not covered by this isolation; the result says so (``stage_covered: false``).
 """
 from __future__ import annotations
 
@@ -36,6 +43,8 @@ import tempfile
 import time
 from pathlib import Path
 from typing import Callable, Dict, List, Optional, Sequence, Tuple
+
+from incierge import isolation as iso
 
 auto_publish = False  # a quarantine verdict is read by the caller; nothing is sent anywhere
 
@@ -174,11 +183,18 @@ def split_command(command: str, *, windows: Optional[bool] = None) -> List[str]:
 
 # ---------------------------------------------------------------- running a command (bounded, model-free)
 
-def default_runner(argv: List[str], cwd: str, env: Dict[str, str], timeout: float):
+def _no_core_dumps() -> None:
+    """preexec hook (POSIX): a crashing patched check leaves no core file holding memory."""
+    import resource
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+
+
+def default_runner(argv: List[str], cwd: str, env: Dict[str, str], timeout: float, *, limits: bool = False):
     """(rc, stdout, stderr); rc None = no end within ``timeout`` (its process group is ended) or could not start."""
     try:
         proc = subprocess.Popen(argv, cwd=cwd, env=env, stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
-                                errors="replace", start_new_session=(os.name != "nt"))
+                                errors="replace", start_new_session=(os.name != "nt"),
+                                preexec_fn=(_no_core_dumps if limits and os.name != "nt" else None))
     except OSError as exc:
         return None, "", "%s: %s" % (type(exc).__name__, exc)
     try:
@@ -195,6 +211,14 @@ def default_runner(argv: List[str], cwd: str, env: Dict[str, str], timeout: floa
             print("[incierge.quarantine] process %s not ended (%s)" % (proc.pid, exc), file=sys.stderr)
         out, err = proc.communicate()
         return None, out or "", (err or "") + "\n[incierge.quarantine] no end in %g s: ended" % timeout
+
+
+def isolated_runner(backend: "iso.Backend", spec: "iso.IsolationSpec") -> Runner:
+    """A runner that wraps every check in ``backend`` and replaces its environment by the scrubbed allowlist."""
+    def run(argv: List[str], cwd: str, env: Dict[str, str], timeout: float):
+        clean = iso.scrub_env(env, home=spec.private_home, tmp=spec.private_tmp)
+        return default_runner(backend.wrap(spec, argv), cwd, clean, timeout, limits=True)
+    return run
 
 
 def runs_pytest(argv: Sequence[str]) -> bool:
@@ -341,11 +365,14 @@ def _unmeasurable_item(kind: str, sid: str, why: str) -> dict:
 def quarantine_check(repo, *, patch=None, rng: Optional[str] = None, sha: Optional[str] = None,
                      checks: Sequence[str] = (), runner: Optional[Runner] = None, timeout_s: Optional[float] = None,
                      clock: Callable[[], float] = time.monotonic, tree_base: Optional[Path] = None,
-                     stage: Optional[Callable[..., List[dict]]] = None) -> dict:
+                     stage: Optional[Callable[..., List[dict]]] = None, isolation: Optional[str] = None,
+                     require_isolation: bool = False, secret_paths: Sequence = ()) -> dict:
     """Apply the diff in an isolated worktree and run the named checks there. See the module docstring for the
     verdicts. ``runner(argv, cwd, env, timeout) -> (rc, out, err)`` is injectable. ``stage`` is an optional extra item
     producer ``stage(repo=, tree=, base_tree=, base=, changed=, doc=, timeout=) -> [items]`` (the oracle stage, ``incierge.oracles``);
-    its items are folded into the same combination."""
+    its items are folded into the same combination. ``isolation`` is ``auto`` (default; env ``INCIERGE_QUARANTINE_ISOLATION``),
+    ``require`` or ``off`` (env scrub only, reported degraded); ``require_isolation=True`` equals ``require``: no check
+    runs unless the probed level is ``isolated``. ``secret_paths`` are extra paths the checks may not read."""
     t0 = clock()
     budget = total_timeout() if timeout_s is None else float(timeout_s)
     repo = Path(os.path.expanduser(str(repo)))
@@ -391,12 +418,35 @@ def quarantine_check(repo, *, patch=None, rng: Optional[str] = None, sha: Option
         def left() -> float:
             return budget - (clock() - t0)
 
+        mode = "require" if require_isolation else (isolation or os.environ.get(iso.ENV_MODE) or "auto")
+        if mode not in iso.MODES:
+            return done("unmeasurable", "isolation mode %r is not one of %s" % (mode, "/".join(iso.MODES)))
+        run_with = runner
+        if checks:
+            if runner is not None:
+                doc["isolation"] = {"schema": iso.SCHEMA, "backend": "custom-runner", "level": iso.UNMEASURABLE,
+                                    "why": "a caller-supplied runner is not isolated by this module"}
+                if mode == "require":
+                    return done("unmeasurable", "isolation required but a custom runner is not verifiably isolated")
+            else:
+                private = parent / "private"
+                spec = iso.make_spec(tree, private, secret_paths=secret_paths)
+                spec.make_dirs()
+                backend, rep = iso.select_backend("off" if mode == "off" else "auto")
+                doc["isolation"] = rep
+                if mode == "require" and rep["level"] != iso.ISOLATED:
+                    return done("unmeasurable", "isolation required but backend %s is %s: no check was run (fail closed)"
+                                % (rep["backend"], rep["level"]))
+                run_with = isolated_runner(backend, spec)
+            if stage is not None:
+                doc["isolation"]["stage_covered"] = False
+
         results: List[dict] = []
         for cmd in checks:
             if left() <= 0:
                 results.append(_unmeasurable_item("check", cmd, "time budget of %g s used (INCIERGE_QUARANTINE_TIMEOUT_S)" % budget))
                 continue
-            results.append(run_check(cmd, str(tree), runner=runner, timeout=max(1.0, min(left(), CHECK_TIMEOUT_S))))
+            results.append(run_check(cmd, str(tree), runner=run_with, timeout=max(1.0, min(left(), CHECK_TIMEOUT_S))))
         if stage is not None:
             results.extend(stage(repo=repo, tree=tree, base_tree=base_tree, base=base, changed=changed, doc=doc,
                                  timeout=max(1.0, left())))

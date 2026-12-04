@@ -456,7 +456,8 @@ def cmd_quarantine(args: argparse.Namespace) -> int:
     stage = None
     if args.oracles:
         from incierge.oracles import oracle_stage as stage  # noqa: F811
-    doc = quarantine_check(args.repo, patch=args.patch, rng=args.range, sha=args.sha, checks=args.check or [], stage=stage)
+    doc = quarantine_check(args.repo, patch=args.patch, rng=args.range, sha=args.sha, checks=args.check or [], stage=stage,
+                           isolation=args.isolation)
     _print_doc(doc, args.json)
     return int(doc["rc"])
 
@@ -674,6 +675,8 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_qr_src.add_argument("--range", default=None, help="Quarantine the diff A..B")
     p_qr_src.add_argument("--patch", default=None, help="Quarantine this patch file (applied on HEAD)")
     p_qr.add_argument("--check", action="append", default=None, help="A check command run in the patched tree (repeatable); exit 0 = pass")
+    p_qr.add_argument("--isolation", choices=["auto", "require", "off"], default=None,
+                      help="OS isolation of the checks: auto (default, strongest probed), require (refuse unless isolated), off (env scrub only)")
     p_qr.add_argument("--oracles", action="store_true", help="Also run the declared deterministic oracles before vs after")
     p_qr.add_argument("--json", action="store_true", help="Output JSON")
     p_qr.set_defaults(func=cmd_quarantine)

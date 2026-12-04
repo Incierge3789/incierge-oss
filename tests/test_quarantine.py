@@ -86,6 +86,21 @@ class TestVerdicts(QuarantineBase):
     def test_a_check_that_cannot_start_is_unmeasurable(self):
         doc = q.quarantine_check(self.repo, sha=self.sha, checks=["definitely-not-a-command-xyz --flag"])
         self.assertEqual((doc["result"], doc["rc"]), ("unmeasurable", 2), doc)
+        for rc, err in (
+            (71, "sandbox-exec: execvp() of 'missing-cmd' failed: No such file or directory\n"),
+            (1, "bwrap: execvp missing-cmd: No such file or directory\n"),
+            (127, "unshare: failed to execute missing-cmd: No such file or directory\n"),
+        ):
+            self.assertEqual(q.read_check_run(["missing-cmd"], rc, "", err)["state"], "unmeasurable", err)
+        # negative control: a check that actually ran and exited 71 or 1 is measured -> fail, never unmeasurable
+        for rc in (1, 71):
+            self.assertEqual(
+                q.read_check_run(["python3"], rc, "", "AssertionError: No such file or directory\n")["state"],
+                "measured",
+            )
+        exit71 = '%s -c "import sys; sys.stderr.write(\'No such file or directory\\n\'); sys.exit(71)"' % PY
+        neg = q.quarantine_check(self.repo, sha=self.sha, checks=[exit71])
+        self.assertEqual((neg["result"], neg["rc"]), ("fail", 1), neg)
 
     def test_a_suite_that_ran_no_test_is_unmeasurable(self):
         empty_suite = '%s -c "import sys; print(\'Ran 0 tests in 0.000s\', file=sys.stderr)"' % PY

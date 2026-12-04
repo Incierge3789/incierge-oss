@@ -42,6 +42,12 @@ known-answer tests and negative controls. Existing Ed25519 tokens and existing q
   or a custom runner it is false with `stage_not_covered_why`. `--isolation require` refuses (unmeasurable, nothing ran)
   when the stage cannot run isolated.
 
+### Fixed
+- A check that cannot start under an isolation wrapper is `unmeasurable`, not `fail`. The wrapper itself starts and
+  reports the failed exec with its own exit code (`sandbox-exec`: 71, `bwrap`: 1, `unshare`: 1 / 126 / 127), which the
+  0.4.0 candidate read as a check that ran and failed. The wrapper's own exec-failure line on stderr is now recognised;
+  a check that really ran and exited 71 or 1 is still measured (`fail`).
+
 ## [0.3.2] - 2026-12-04
 
 Fixes `quarantine check`, `rollback`, `rollback watch`, `--oracles` and `slice` on Windows. POSIX behaviour is unchanged

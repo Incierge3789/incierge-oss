@@ -264,12 +264,19 @@ def runs_pytest(argv: Sequence[str]) -> bool:
     return False
 
 
+_WRAPPER_EXEC_ERR = re.compile(
+    r"(?m)^(?:sandbox-exec: execvp\(\) of .+ failed:|bwrap: execvp .+: |unshare: failed to execute .+: )"
+)
+
+
 def read_check_run(argv: Sequence[str], rc: Optional[int], stdout: str, stderr: str) -> dict:
     """What one check run measured: ``{"state": "measured"|"unmeasurable", "why"}``. A run that did not start, did not
     finish, or collected / ran no test is unmeasurable: a zero is never "no finding"."""
     text = "%s\n%s" % (stdout, stderr)
     if rc is None:
         return {"state": "unmeasurable", "why": "the check did not finish or could not start"}
+    if rc != 0 and _WRAPPER_EXEC_ERR.search(stderr):
+        return {"state": "unmeasurable", "why": "the check command could not be run (exit %d)" % rc}
     if rc in (126, 127) and re.search(r"not found|No such file|not executable|Permission denied", text):
         return {"state": "unmeasurable", "why": "the check command could not be run (exit %d)" % rc}
     if runs_pytest(argv):

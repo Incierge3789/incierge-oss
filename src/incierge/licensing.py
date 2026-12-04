@@ -13,7 +13,15 @@ Token (env ``INCIERGE_LICENSE_KEY`` or ``incierge license verify --token-file``)
   base64url text as transmitted, NOT the decoded JSON — so JSON whitespace/ordering can never be re-interpreted
   after signing). ``sig`` is the 64-byte Ed25519 (RFC 8032, pure EdDSA, no prehash, no context) signature.
 
-Trust anchor: ``TRUSTED_KEYRING`` (key_id -> 32-byte public key, hex) embedded below. It holds exactly one
+Algorithm agility (see ``crypto_agility`` and docs/pqc_hybrid_signatures.md): the payload ``alg`` may also be a
+registered ML-DSA or hybrid id such as ``ml-dsa-65+ed25519``. A keyring value is either a hex string (Ed25519, the
+original form) or ``{"alg": <id>, "key": <hex>}``. The key entry's algorithm must equal the token ``alg``: a
+hybrid-registered key rejects an ``ed25519`` token with ``policy_downgrade``. For a composite ``alg`` the signature
+part is ``b64url(u16be(len) || pq_sig || u16be(len) || ed_sig)`` (strict: truncation or trailing bytes is
+``malformed_signature``) and both components must verify over the domain-separated message. ``alg: ed25519`` tokens
+are verified exactly as before.
+
+Trust anchor:``TRUSTED_KEYRING`` (key_id -> 32-byte public key, hex) embedded below. It holds exactly one
 production public key, ``prod-2026-01``; a token naming any other key_id fails closed with ``unknown_key_id``. There is deliberately NO environment / file path that supplies a public key: such a
 path would let anyone forge tokens. Tests pass ``keyring=`` to :func:`verify_license` instead. No private key and
 no signer live in this module (a pure-Python signer exists only in the test helpers).
@@ -37,6 +45,8 @@ import time
 from dataclasses import dataclass, field
 from typing import Mapping
 
+from . import crypto_agility as _ca
+
 auto_publish = False   # nothing here publishes or sends anything
 
 LICENSE_ENV = "INCIERGE_LICENSE_KEY"
@@ -53,6 +63,7 @@ TRUSTED_KEYRING: dict[str, str] = {
 REASONS = (
     "ok", "missing", "malformed", "bad_base64", "bad_json", "bad_fields", "alg_mismatch", "no_trusted_key",
     "unknown_key_id", "invalid_trusted_key", "bad_signature", "expired", "not_yet_valid", "bad_seats",
+    "policy_downgrade", "malformed_signature",
 )
 
 _B64URL = re.compile(r"^[A-Za-z0-9_-]*$")
@@ -199,13 +210,37 @@ def b64url_encode(raw: bytes) -> str:
     return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
 
 
+# crypto_agility reason -> license reason (anything not listed is "bad_signature"; the detail keeps the exact code)
+_LICENSE_REASON = {
+    "unknown_algorithm": "alg_mismatch", "alg_mismatch": "alg_mismatch", "policy_downgrade": "policy_downgrade",
+    "wrong_key_length": "invalid_trusted_key", "missing_component_key": "invalid_trusted_key",
+}
+
+
+def parse_keyring_entry(entry) -> tuple:
+    """A keyring value is a hex string (Ed25519, the original form) or ``{"alg": <id>, "key": <hex>}``. Returns
+    (alg, key_bytes), or (None, b"") for anything malformed."""
+    if isinstance(entry, str):
+        alg, text = ALG, entry
+    elif isinstance(entry, Mapping) and isinstance(entry.get("alg"), str) and isinstance(entry.get("key"), str):
+        alg, text = entry["alg"], entry["key"]
+    else:
+        return None, b""
+    if alg not in _ca.REGISTRY:
+        return None, b""
+    try:
+        return alg, bytes.fromhex(text)
+    except ValueError:
+        return alg if alg == ALG else None, b""
+
+
 def _is_int(v) -> bool:
     return isinstance(v, int) and not isinstance(v, bool)
 
 
-def verify_license(token: str | None = None, *, keyring: Mapping[str, str] | None = None,
+def verify_license(token: str | None = None, *, keyring: Mapping[str, object] | None = None,
                    now: float | None = None) -> LicenseResult:
-    """Verify one token. `token` None reads INCIERGE_LICENSE_KEY. `keyring` (key_id -> pubkey hex) defaults to the
+    """Verify one token. `token` None reads INCIERGE_LICENSE_KEY. `keyring` (key_id -> pubkey hex, or {"alg", "key"}) defaults to the
     embedded TRUSTED_KEYRING; it is a parameter for tests and is never read from the environment. Fail closed:
     valid is True only when every check passes. `now` is epoch seconds (injectable)."""
     if token is None:
@@ -232,21 +267,35 @@ def verify_license(token: str | None = None, *, keyring: Mapping[str, str] | Non
     for name in ("seats", "iat", "exp"):
         if not _is_int(claims.get(name)):
             return _bad("bad_fields", f"{name} must be an integer")
-    if claims["alg"] != ALG:
-        return _bad("alg_mismatch", f"alg must be {ALG}")
+    alg = claims["alg"]
+    if alg not in _ca.REGISTRY:
+        return _bad("alg_mismatch", "alg is not a registered algorithm id")
     ring = TRUSTED_KEYRING if keyring is None else keyring
     if not ring:
         return _bad("no_trusted_key", "no trusted public key is embedded in this build")
     if claims["key_id"] not in ring:
         return _bad("unknown_key_id", "key_id is not in the trusted keyring")
-    try:
-        pub = bytes.fromhex(str(ring[claims["key_id"]]))
-    except ValueError:
-        pub = b""
-    if len(pub) != 32:
-        return _bad("invalid_trusted_key", "the keyring entry is not a 32-byte hex public key")
-    if not ed25519_verify(pub, (TOKEN_PREFIX + payload_b64).encode("ascii"), sig):
-        return _bad("bad_signature", "signature does not verify")
+    key_alg, pub = parse_keyring_entry(ring[claims["key_id"]])
+    if key_alg is None:
+        return _bad("invalid_trusted_key", "the keyring entry is not a registered-algorithm hex public key")
+    signed_msg = (TOKEN_PREFIX + payload_b64).encode("ascii")
+    if alg == ALG and key_alg == ALG:      # the original path, byte-for-byte unchanged
+        if len(pub) != 32:
+            return _bad("invalid_trusted_key", "the keyring entry is not a 32-byte hex public key")
+        if not ed25519_verify(pub, signed_msg, sig):
+            return _bad("bad_signature", "signature does not verify")
+    else:
+        refusal = _ca.check_policy(alg, key_alg)
+        if refusal is not None:
+            return _bad(_LICENSE_REASON.get(refusal.reason, "bad_signature"), refusal.detail)
+        sig_arg = sig
+        if _ca.is_composite(alg):
+            sig_arg = _ca.parse_signature_container(alg, sig)
+            if sig_arg is None:
+                return _bad("malformed_signature", "composite signature container is truncated or has trailing bytes")
+        res = _ca.verify(alg, pub, signed_msg, sig_arg, key_alg=key_alg)
+        if not res.ok:
+            return _bad(_LICENSE_REASON.get(res.reason, "bad_signature"), f"{res.reason}: {res.detail}")
     t = float(time.time() if now is None else now)
     if claims["exp"] <= t:
         return _bad("expired", "exp is not in the future")

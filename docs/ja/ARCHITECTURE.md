@@ -1,7 +1,7 @@
 # ARCHITECTURE — 構成（このリポジトリのみ）
 
 英語版 [`docs/architecture.md`](../architecture.md) の要点を日本語でまとめたもの。
-このリポジトリに含まれるものだけを述べる。
+このリポジトリに含まれるものだけを述べる。すべて Apache-2.0。
 
 ```
 src/incierge/
@@ -15,6 +15,9 @@ src/incierge/
 ├── guard/      Guard MCP サーバ（7 ツール）とハッシュ連鎖の decision_log.jsonl
 ├── loop/       desired-state の差分計算・slice token・Mahoraga 走査
 ├── kernel/     任意の Rust バイナリ呼び出し橋渡し（無ければ Python 実装で動く）
+├── quarantine.py / oracles.py        使い捨て worktree でのパッチ隔離検査と、決定的な前後比較 oracle 段
+├── rollback.py / rollback_watch.py   モデルを呼ばない rollback（1 回 / 継続）
+├── licensing.py                      オフラインの Ed25519 署名検証プリミティブ（任意）
 └── cli.py      `incierge` コマンド
 crates/incierge-kernel/   diff-compute と mahoraga-scan の Rust 実装（任意）
 scripts/                  走査器（scan_forensic）・各種 gate・テスト実行

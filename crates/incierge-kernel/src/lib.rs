@@ -1,4 +1,4 @@
-//! `incierge-kernel` — Apache-2.0 Open-Core Deterministic Rust Kernel.
+//! `incierge-kernel` — Apache-2.0 Deterministic Rust Kernel.
 //!
 //! Provides native execution for:
 //! 1. `diff_compute`: Desired-state condition evaluation (`Desired - Observed`) with fail-closed

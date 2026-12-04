@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# SPDX-License-Identifier: LicenseRef-FSL-1.1-Apache-2.0
-# Licensed under the Functional Source License, Version 1.1, Apache 2.0 Future License
-# (FSL-1.1-Apache-2.0). See LICENSE-FSL in this directory.
-"""Pro: the continuous rollback reflex (``incierge rollback watch --interval S``).
+# SPDX-License-Identifier: Apache-2.0
+"""The continuous rollback reflex (``incierge rollback watch --interval S``).
 
 Every ``interval`` seconds the one-shot reflex (``incierge.rollback.rollback``) runs. The known-good commit is tracked:
 a cycle whose probe is healthy records the checked HEAD as the new known-good (state file
@@ -38,7 +36,7 @@ def read_known_good(repo) -> str:
     try:
         doc = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        print("[incierge.pro.watch] %s unreadable (%s): no known-good recorded" % (p, type(exc).__name__), file=sys.stderr)
+        print("[incierge.rollback_watch] %s unreadable (%s): no known-good recorded" % (p, type(exc).__name__), file=sys.stderr)
         return ""
     sha = str((doc or {}).get("commit") or "") if isinstance(doc, dict) else ""
     return sha if _SHA.fullmatch(sha) else ""
@@ -81,7 +79,7 @@ def watch(repo, *, probe: str, interval: float, known_good: Optional[str] = None
                         record_known_good(repo, head)
                         doc["known_good_recorded"] = head
                     except (OSError, ValueError) as exc:
-                        print("[incierge.pro.watch] known-good not recorded: %s" % exc, file=sys.stderr)
+                        print("[incierge.rollback_watch] known-good not recorded: %s" % exc, file=sys.stderr)
             emit(doc)
             last_rc = doc["rc"]
         if max_cycles is not None and cycle >= max_cycles:

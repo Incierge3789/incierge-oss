@@ -6,6 +6,32 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Until 1
 a minor version may contain breaking changes; they are listed under **Changed** or
 **Removed** with the migration step.
 
+## [0.3.1] - 2026-12-04
+
+Repositions the project as an OS / runtime security toolkit and makes every feature Apache-2.0.
+No behaviour of an existing command changes except that nothing asks for a license any more.
+
+### Changed
+- Positioning: lightweight process/worktree isolation, deterministic patch quarantine, model-free
+  auto-rollback, and offline cryptographic verification primitives (OS / runtime security
+  toolkit). README, `pyproject.toml` (description, keywords, classifiers), `COMMERCIAL_BOUNDARY.md`,
+  `NOTICE` and `docs/` are rewritten to match; the MCP servers are described as local stdio IPC
+  adapters.
+- All features are Apache-2.0. `incierge quarantine check --oracles` and `incierge rollback watch`
+  run without any license key. Their code moved from `src/incierge/pro/` to
+  `src/incierge/oracles.py` and `src/incierge/rollback_watch.py` with Apache-2.0 SPDX headers.
+  Migration: `from incierge.pro.oracles import ...` becomes `from incierge.oracles import ...`, and
+  `from incierge.pro.watch import ...` becomes `from incierge.rollback_watch import ...`.
+- `incierge license verify` and `src/incierge/licensing.py` stay, unchanged in behaviour and with the
+  same embedded public key, as an optional offline Ed25519 signature-verification primitive. No
+  other command calls it.
+
+### Removed
+- The license gate (`src/incierge/pro/gate.py`), the `src/incierge/pro/` package and its separate
+  license file; the package metadata now declares Apache-2.0 only.
+- Purchase links, the tier table and every billing reference from the README and
+  `COMMERCIAL_BOUNDARY.md`.
+
 ## [0.3.0] - 2026-12-04
 
 Ports the full Tier-1 kernel and slice executor into the public repository, and adds the patch
@@ -37,9 +63,9 @@ dependencies; the Rust kernel crate adds `libc` (peer credentials of the identit
 - `incierge license verify [--token-file F]`: offline Ed25519 license check (`INCIERGE_LICENSE_KEY`).
   The embedded keyring holds one production public key (`prod-2026-01`); a token signed by any other
   key fails closed, and no environment variable or file can supply a public key.
-- Pro commands (new directory `src/incierge/pro/`, **FSL-1.1-Apache-2.0**, see `LICENSE-FSL` and
-  `COMMERCIAL_BOUNDARY.md`): `incierge quarantine check --oracles` and `incierge rollback watch`.
-  Without a valid license they exit 2.
+- `incierge quarantine check --oracles` and `incierge rollback watch`, in a separately licensed
+  directory `src/incierge/pro/` behind a license check (without a valid license they exited 2).
+  Both were moved to Apache-2.0 and the license check was removed in 0.3.1.
 - `incierge.loop.outcome_contract`: strict (duplicate-key / NaN refusing) outcome-contract decoder
   used by the Rust kernel.
 

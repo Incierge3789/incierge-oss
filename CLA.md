@@ -22,7 +22,7 @@ Subject to the terms of this Agreement, You hereby grant to the Maintainer and
 to recipients of software distributed by the Maintainer a perpetual, worldwide,
 non-exclusive, no-charge, royalty-free, irrevocable copyright license to
 reproduce, prepare derivative works of, publicly display, publicly perform,
-sublicense (under Apache-2.0, Functional Source License, or commercial terms),
+sublicense (under Apache-2.0 or commercial terms),
 and distribute Your Contributions and such derivative works.
 
 ## 3. Grant of Patent License

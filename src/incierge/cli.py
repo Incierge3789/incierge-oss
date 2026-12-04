@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""incierge.cli — command-line interface for incierge (Open-Core v0.2.0).
+"""incierge.cli — command-line interface for incierge (v0.3.1).
 
 CLI of the incierge Python package (no runtime dependencies):
 - `incierge init`: Scaffold a doctrine file (with `--full`: purpose file, conditions and observations ledgers)
@@ -15,9 +15,9 @@ CLI of the incierge Python package (no runtime dependencies):
 - `incierge broker`: Git concurrency index.lock manager (`acquire` records the CLI's own PID and exits, so the lock is immediately reclaimable)
 - `incierge gate`: Rule 5 empty judgment and pre-commit self-checker
 - `incierge adapter`: Multi-model execution adapter formatting and provider inspection
-- `incierge license verify`: Offline Ed25519 license token check (`INCIERGE_LICENSE_KEY` or `--token-file`)
-- `incierge quarantine check`: Apply a patch in a throw-away worktree and run your checks there (model-free; Pro: `--oracles`)
-- `incierge rollback`: One-shot, model-free rollback reflex to a known-good commit (Pro: `rollback watch`)
+- `incierge license verify`: Optional offline Ed25519 signature-verification primitive for a signed token (`INCIERGE_LICENSE_KEY` or `--token-file`)
+- `incierge quarantine check`: Apply a patch in a throw-away worktree and run your checks there (model-free; `--oracles` adds the deterministic before/after oracle stage)
+- `incierge rollback`: One-shot, model-free rollback reflex to a known-good commit (`rollback watch` runs it continuously)
 - `incierge slice run`: Direct slice executor for one signed dispatch token
 """
 from __future__ import annotations
@@ -450,16 +450,12 @@ def _print_doc(doc: dict, as_json: bool) -> None:
 
 
 def cmd_quarantine(args: argparse.Namespace) -> int:
-    """`quarantine check`: rc 0 pass / 1 fail / 2 unmeasurable. `--oracles` is a Pro feature (license-gated)."""
+    """`quarantine check`: rc 0 pass / 1 fail / 2 unmeasurable. `--oracles` adds the deterministic oracle stage."""
     from incierge.quarantine import quarantine_check
 
     stage = None
     if args.oracles:
-        from incierge.pro.gate import RC_REFUSED, require_pro
-
-        if not require_pro("quarantine check --oracles"):
-            return RC_REFUSED
-        from incierge.pro.oracles import oracle_stage as stage  # noqa: F811
+        from incierge.oracles import oracle_stage as stage  # noqa: F811
     doc = quarantine_check(args.repo, patch=args.patch, rng=args.range, sha=args.sha, checks=args.check or [], stage=stage)
     _print_doc(doc, args.json)
     return int(doc["rc"])
@@ -467,15 +463,11 @@ def cmd_quarantine(args: argparse.Namespace) -> int:
 
 def cmd_rollback(args: argparse.Namespace) -> int:
     """`rollback`: rc 0 healthy / 1 failed or would roll back / 2 unmeasurable / 3 rolled back and recovered.
-    `rollback watch` is a Pro feature (license-gated)."""
+    `rollback watch` runs the reflex continuously."""
     from incierge.rollback import rollback
 
     if args.action == "watch":
-        from incierge.pro.gate import RC_REFUSED, require_pro
-
-        if not require_pro("rollback watch"):
-            return RC_REFUSED
-        from incierge.pro.watch import watch
+        from incierge.rollback_watch import watch
 
         try:
             return watch(args.repo, probe=args.probe, interval=args.interval, known_good=args.known_good,
@@ -568,7 +560,7 @@ def main(argv: Optional[List[str]] = None) -> int:
 
     parser = argparse.ArgumentParser(
         prog="incierge",
-        description="incierge — governance toolkit for autonomous coding agents",
+        description="incierge — OS / runtime security toolkit (worktree isolation, patch quarantine, model-free rollback, offline verification)",
         epilog=(
             "also: `incierge sandbox [run] [--json] [--cwd DIR] [--] <command...>` evaluates a command "
             "against the command classes of Blocking Conditions 1-5 (lexical match); `incierge sandbox mcp` runs the sandbox MCP server."
@@ -667,7 +659,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_adp.set_defaults(func=cmd_adapter)
 
     # license
-    p_lic = subparsers.add_parser("license", help="Offline license token utilities (no network)")
+    p_lic = subparsers.add_parser("license", help="Offline Ed25519 signed-token verification (no network)")
     p_lic.add_argument("action", choices=["verify"])
     p_lic.add_argument("--token-file", default=None, help="Read the token from this file instead of INCIERGE_LICENSE_KEY")
     p_lic.add_argument("--json", action="store_true", help="Output JSON")
@@ -682,13 +674,13 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_qr_src.add_argument("--range", default=None, help="Quarantine the diff A..B")
     p_qr_src.add_argument("--patch", default=None, help="Quarantine this patch file (applied on HEAD)")
     p_qr.add_argument("--check", action="append", default=None, help="A check command run in the patched tree (repeatable); exit 0 = pass")
-    p_qr.add_argument("--oracles", action="store_true", help="Pro: also run the declared deterministic oracles before vs after (license required)")
+    p_qr.add_argument("--oracles", action="store_true", help="Also run the declared deterministic oracles before vs after")
     p_qr.add_argument("--json", action="store_true", help="Output JSON")
     p_qr.set_defaults(func=cmd_quarantine)
 
     # rollback
     p_rb = subparsers.add_parser("rollback", help="Model-free rollback reflex: probe, and on failure return to a known-good commit")
-    p_rb.add_argument("action", nargs="?", choices=["watch"], default=None, help="watch: continuous reflex (Pro, license required)")
+    p_rb.add_argument("action", nargs="?", choices=["watch"], default=None, help="watch: continuous reflex")
     p_rb.add_argument("--repo", default=".", help="Git repository")
     p_rb.add_argument("--known-good", default=None, help="The commit / ref to return to when the probe fails")
     p_rb.add_argument("--probe", required=True, help="Health probe command, run in the working tree; exit 0 = healthy")

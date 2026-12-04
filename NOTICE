@@ -3,14 +3,13 @@ Copyright 2026 Incierge
 
 This product includes software developed by the incierge project.
 
-Governance checks, runner planning, the runtime hook chain, the review
-admission check, the desired-state loop, the Mahoraga defect scan, the Guard
-MCP server, and the optional kernel in this repository are licensed under the Apache License,
-Version 2.0 (see the LICENSE file).
-
-For the Open-Core two-tier boundary separating this Apache-2.0 repository from
-enterprise multi-organization consensus (`accord`) and automated custom model
-manufacturing modules, see COMMERCIAL_BOUNDARY.md and TRADEMARK.md.
+Everything in this repository is licensed under the Apache License, Version 2.0
+(see the LICENSE file): the worktree isolation and patch quarantine, the
+deterministic oracle stage, the one-shot and continuous rollback reflex, the
+offline Ed25519 verification primitive, the policy checks, runner planning, the
+runtime hook chain, the review admission check, the desired-state loop, the
+Mahoraga defect scan, the guard tools, and the optional kernel. There is no
+separately licensed part; see COMMERCIAL_BOUNDARY.md and TRADEMARK.md.
 
 ---
 

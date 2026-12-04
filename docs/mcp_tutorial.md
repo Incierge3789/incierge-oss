@@ -1,7 +1,9 @@
-# MCP Integration Tutorial
+# Local stdio IPC Adapter Tutorial (MCP-compatible)
 
-The Model Context Protocol (MCP) lets AI coding assistants call external tools. `incierge` ships two
-zero-dependency stdio MCP servers (JSON-RPC 2.0, one JSON object per line):
+`incierge` is an OS / runtime security toolkit. Two groups of its checks can also be called by another
+local process over a stdio IPC adapter that speaks JSON-RPC 2.0 (one JSON object per line) in the
+Model Context Protocol (MCP) message shape, so MCP-compatible clients can use them. Both adapters
+have zero dependencies:
 
 | Server | Launch command | Console script | Tools |
 |---|---|---|---|
@@ -46,7 +48,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
 Real response to `initialize`:
 
 ```json
-{"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {"listChanged": false}}, "serverInfo": {"name": "incierge-sandbox", "version": "0.3.0"}}}
+{"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {"listChanged": false}}, "serverInfo": {"name": "incierge-sandbox", "version": "0.3.1"}}}
 ```
 
 `tools/list` returns the two tools above, each with a JSON-Schema `inputSchema`.
@@ -151,7 +153,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
               '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' | incierge guard-mcp --repo .
 ```
 
-`initialize` answers `serverInfo` `{"name": "incierge-guard", "version": "0.3.0"}`.
+`initialize` answers `serverInfo` `{"name": "incierge-guard", "version": "0.3.1"}`.
 
 The decision log is hash-chained: tamper-evident, not tamper-proof. Decision-record locking needs
 POSIX `fcntl`.

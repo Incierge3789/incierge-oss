@@ -1,7 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""Pro commands (src/incierge/pro/, FSL-1.1-Apache-2.0): the license gate and the features behind it."""
+"""The deterministic oracle stage (`quarantine check --oracles`) and the continuous rollback reflex (`rollback watch`).
+
+Both are Apache-2.0 and run with no license key: these tests run them with INCIERGE_LICENSE_KEY unset, and with a key
+that does not verify, and expect the same behaviour. The offline verifier itself is still tested here and in
+tests/test_license.py."""
 import contextlib
+import importlib
 import io
 import json
 import os
@@ -28,7 +33,8 @@ g = _load_helper()
 MALFORMED = "inc_lic_v1_" + "garbage"
 from incierge import licensing as lic  # noqa: E402
 from incierge.cli import main  # noqa: E402
-from incierge.pro import gate, oracles, watch  # noqa: E402
+from incierge import oracles  # noqa: E402
+from incierge import rollback_watch as watch  # noqa: E402
 
 NOW = time.time()
 PY = sys.executable
@@ -36,14 +42,18 @@ OK = '%s -c "print(\'ok\')"' % PY
 
 
 def run_cli(argv, env=None):
+    """Run the CLI. INCIERGE_LICENSE_KEY is removed from the environment unless ``env`` sets it."""
     out, err = io.StringIO(), io.StringIO()
-    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), mock.patch.dict(os.environ, env or {}, clear=False):
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err), mock.patch.dict(os.environ, {}, clear=False):
+        os.environ.pop(lic.LICENSE_ENV, None)
+        os.environ.update(env or {})
         rc = main(argv)
     return rc, out.getvalue(), err.getvalue()
 
 
-def pro_env(tier="pro", exp_delta=86400):
-    return {"INCIERGE_LICENSE_KEY": g.mint(NOW, tier=tier, exp_delta=exp_delta)}
+def bad_key_env():
+    """A key that does not verify (signed by a key the build does not trust)."""
+    return {lic.LICENSE_ENV: g.mint(NOW, exp_delta=-5)}
 
 
 def trusted():
@@ -59,7 +69,7 @@ SLUG_BROKEN = "def slugify(s):\n    return '-'.join(s.lower().split()) + '-x'\n"
 CODEC = "def enc(b):\n    return b.hex()\n\ndef dec(t):\n    return bytes.fromhex(t)\n"
 
 
-class ProRepo(unittest.TestCase):
+class OracleRepo(unittest.TestCase):
     def setUp(self):
         self.repo = g.make_repo({"slug.py": SLUG_GOOD, "codec.py": CODEC,
                                  "incierge.oracles.json": json.dumps(DECL)})
@@ -71,48 +81,76 @@ class ProRepo(unittest.TestCase):
         return sha
 
 
-class TestGate(unittest.TestCase):
-    def test_no_license_refuses_rc_2_naming_the_verify_command_and_the_purchase_link(self):
-        env = dict(os.environ)
-        env.pop("INCIERGE_LICENSE_KEY", None)
-        with mock.patch.dict(os.environ, env, clear=True):
-            for argv in (["quarantine", "check", "--sha", "HEAD", "--oracles"],
-                         ["rollback", "watch", "--probe", "true", "--known-good", "HEAD"]):
-                rc, out, err = run_cli(argv)
-                self.assertEqual(rc, 2, argv)
-                self.assertIn("incierge license verify", err)
-                self.assertIn("https://checkout.stripe.com/c/pay/prctbl_1UintcCWjv1lGxMYaWooK9xh/prctblitm_VkIUMQSKZljBqm", err)
-                self.assertEqual(gate.PURCHASE_URL, "https://checkout.stripe.com/c/pay/prctbl_1UintcCWjv1lGxMYaWooK9xh/prctblitm_VkIUMQSKZljBqm")
-                self.assertNotIn("PLACEHOLDER", gate.PURCHASE_URL)
-                self.assertEqual(out, "", "nothing is run before the gate")
+class TestNoLicenseNeeded(OracleRepo):
+    def setUp(self):
+        super().setUp()
+        self.home = tempfile.mkdtemp(prefix="incierge-home-")
+        self.addCleanup(shutil.rmtree, self.home, True)
+        self.good = g.git(self.repo, "rev-parse", "HEAD")
 
-    def test_valid_pro_license_passes_the_gate(self):
-        with trusted():
-            ok, msg = gate.check_pro(token=g.mint(NOW), now=NOW)
-        self.assertTrue(ok, msg)
+    def argv_oracles(self):
+        sha = self.patch_sha("slug.py", SLUG_GOOD + "# harmless\n")
+        return ["quarantine", "check", "--repo", str(self.repo), "--sha", sha, "--oracles", "--json"]
 
-    def test_negative_controls_each_refuse(self):
+    def argv_watch(self):
+        return ["rollback", "watch", "--repo", str(self.repo), "--known-good", self.good, "--probe", OK,
+                "--interval", "0", "--max-cycles", "1"]
+
+    def test_both_commands_run_with_no_license_key_set(self):
+        rc, out, _ = run_cli(["license", "verify", "--json"])
+        self.assertEqual((rc, json.loads(out)["reason"]), (1, "missing"), "run_cli really leaves the key unset")
+        rc, out, err = run_cli(self.argv_oracles())
+        doc = json.loads(out)
+        self.assertEqual((rc, doc["result"]), (0, "pass"), (doc, err))
+        self.assertEqual(doc["items"][0]["kind"], "oracle", "the oracle stage really ran")
+        self.assertNotIn("license", err.lower())
+        rc, out, err = run_cli(self.argv_watch(), env={"INCIERGE_HOME": self.home})
+        self.assertEqual(rc, 0, err)
+        self.assertEqual(json.loads(out.strip().splitlines()[-1])["state"], "ok")
+        self.assertNotIn("license", err.lower())
+
+    def test_a_key_that_does_not_verify_changes_nothing(self):
+        # the negative control of the test above: if the commands consulted the key, this one would refuse them
+        self.assertFalse(lic.verify_license(bad_key_env()[lic.LICENSE_ENV], now=NOW).valid)
+        rc, out, _ = run_cli(self.argv_oracles(), env=bad_key_env())
+        self.assertEqual((rc, json.loads(out)["result"]), (0, "pass"))
+        rc, _, _ = run_cli(self.argv_watch(), env=dict(bad_key_env(), INCIERGE_HOME=self.home))
+        self.assertEqual(rc, 0)
+
+    def test_the_license_gate_module_is_gone(self):
+        with self.assertRaises(ImportError):
+            importlib.import_module("incierge.pro")
+        src = pathlib.Path(oracles.__file__).resolve().parent
+        for py in sorted(src.rglob("*.py")):
+            text = py.read_text(encoding="utf-8")
+            for name in ("require_pro", "check_pro", "incierge.pro"):
+                self.assertNotIn(name, text, "%s still refers to %s" % (py.name, name))
+
+
+class TestOfflineVerifier(unittest.TestCase):
+    """`incierge license verify` stays as an optional offline Ed25519 verification primitive."""
+
+    def test_a_token_signed_by_a_trusted_key_verifies(self):
         with trusted():
-            self.assertFalse(gate.check_pro(token=g.mint(NOW, exp_delta=-5), now=NOW)[0], "expired")
-            self.assertFalse(gate.check_pro(token=g.mint(NOW, tier="free"), now=NOW)[0], "tier without Pro")
-            self.assertFalse(gate.check_pro(token=MALFORMED, now=NOW)[0], "malformed")
+            res = lic.verify_license(g.mint(NOW), now=NOW)
+        self.assertTrue(res.valid, res.reason)
+
+    def test_negative_controls_each_fail(self):
+        with trusted():
+            self.assertFalse(lic.verify_license(g.mint(NOW, exp_delta=-5), now=NOW).valid, "expired")
+            self.assertFalse(lic.verify_license(MALFORMED, now=NOW).valid, "malformed")
             _pub, other = g.ed_pub_and_sign(b"y" * 32)
-            self.assertFalse(gate.check_pro(token=g.mint(NOW, sign=other), now=NOW)[0], "wrong signer")
-        self.assertFalse(gate.check_pro(token=g.mint(NOW), now=NOW)[0], "embedded keyring trusts only prod-2026-01")
-
-    def test_a_valid_license_that_the_build_does_not_trust_is_refused_by_the_cli(self):
-        rc, _, err = run_cli(["quarantine", "check", "--sha", "HEAD", "--oracles"], env=pro_env())
-        self.assertEqual(rc, 2)
-        self.assertIn("unknown_key_id", err)
+            self.assertFalse(lic.verify_license(g.mint(NOW, sign=other), now=NOW).valid, "wrong signer")
+        res = lic.verify_license(g.mint(NOW), now=NOW)
+        self.assertEqual((res.valid, res.reason), (False, "unknown_key_id"), "embedded keyring trusts only prod-2026-01")
 
 
-class TestOracleStage(ProRepo):
+class TestOracleStage(OracleRepo):
     def run_oracles(self, sha, checks=()):
         argv = ["quarantine", "check", "--repo", str(self.repo), "--sha", sha, "--oracles", "--json"]
         for c in checks:
             argv += ["--check", c]
-        with trusted():
-            rc, out, err = run_cli(argv, env=pro_env())
+        rc, out, err = run_cli(argv)
         return rc, json.loads(out), err
 
     def test_a_harmless_patch_passes(self):
@@ -172,8 +210,7 @@ class TestOracleStage(ProRepo):
         g.git(self.repo, "reset", "-q", "--hard", "HEAD~2")
         # one range covering both commits: the base declaration (idempotence) wins over the patched one (determinism)
         argv = ["quarantine", "check", "--repo", str(self.repo), "--range", "HEAD..%s" % sha, "--oracles", "--json"]
-        with trusted():
-            rc, out, _ = run_cli(argv, env=pro_env())
+        rc, out, _ = run_cli(argv)
         doc = json.loads(out)
         self.assertEqual((rc, doc["result"]), (1, "fail"), doc)
 
@@ -229,29 +266,21 @@ class TestWatch(unittest.TestCase):
         rc = watch.watch(self.repo, probe=self.probe, interval=0, max_cycles=1, emit=docs.append)
         self.assertEqual((rc, docs[0]["state"]), (2, "unmeasurable"))
 
-    def test_cli_watch_with_a_pro_license(self):
-        with trusted():
-            rc, out, _ = run_cli(["rollback", "watch", "--repo", str(self.repo), "--known-good", self.good, "--probe", self.probe,
-                                  "--interval", "0", "--max-cycles", "1"], env=pro_env())
+    def test_cli_watch_without_a_license(self):
+        rc, out, _ = run_cli(["rollback", "watch", "--repo", str(self.repo), "--known-good", self.good, "--probe", self.probe,
+                              "--interval", "0", "--max-cycles", "1"])
         self.assertEqual(rc, 0)
         self.assertEqual(json.loads(out.strip().splitlines()[-1])["state"], "ok")
 
-    def test_cli_watch_with_an_expired_license_is_refused(self):
-        with trusted():
-            rc, _out, err = run_cli(["rollback", "watch", "--repo", str(self.repo), "--known-good", self.good, "--probe", self.probe,
-                                     "--max-cycles", "1"], env=pro_env(exp_delta=-5))
-        self.assertEqual(rc, 2)
-        self.assertIn("expired", err)
 
-
-class TestLicenseFile(unittest.TestCase):
-    def test_the_pro_directory_carries_its_own_license(self):
-        pro = pathlib.Path(oracles.__file__).parent
-        text = (pro / "LICENSE-FSL").read_text(encoding="utf-8")
-        self.assertIn("FSL-1.1-Apache-2.0", text)
-        for py in sorted(pro.glob("*.py")):
-            head = py.read_text(encoding="utf-8")[:600]
-            self.assertIn("FSL-1.1-Apache-2.0", head, "%s must carry the FSL header" % py.name)
+class TestApacheHeaders(unittest.TestCase):
+    def test_the_moved_modules_are_apache_2(self):
+        for mod in (oracles, watch):
+            head = pathlib.Path(mod.__file__).read_text(encoding="utf-8")[:600]
+            self.assertIn("SPDX-License-Identifier: Apache-2.0", head, mod.__name__)
+        pkg = pathlib.Path(oracles.__file__).resolve().parent
+        self.assertFalse((pkg / "pro").exists())
+        self.assertEqual(sorted(p.name for p in pkg.rglob("LICENSE*")), [])
 
 
 if __name__ == "__main__":

@@ -4,11 +4,23 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "incierge"
-version = "0.3.0"
-description = "Zero-dependency governance toolkit for autonomous coding agents (Open-Core)"
+version = "0.3.1"
+description = "Lightweight process/worktree isolation, deterministic patch quarantine, model-free auto-rollback and offline cryptographic verification primitives (OS / runtime security toolkit)"
 readme = "README.md"
 requires-python = ">=3.9"
-license = { text = "Apache-2.0; the files under src/incierge/pro/ are FSL-1.1-Apache-2.0" }
+license = { text = "Apache-2.0" }
+keywords = [
+    "security",
+    "runtime-security",
+    "sandbox",
+    "isolation",
+    "worktree",
+    "quarantine",
+    "rollback",
+    "cryptography",
+    "ed25519",
+    "rust",
+]
 authors = [
     { name = "Incierge Open Source Authors", email = "dev@example.com" }
 ]
@@ -24,6 +36,8 @@ classifiers = [
     "Programming Language :: Python :: 3.13",
     "Programming Language :: Python :: 3.14",
     "Programming Language :: Rust",
+    "Topic :: Security",
+    "Topic :: Security :: Cryptography",
     "Topic :: Software Development :: Build Tools",
     "Topic :: Software Development :: Quality Assurance",
 ]
@@ -43,9 +57,6 @@ incierge-sandbox-mcp = "incierge.sandbox.mcp:run_mcp_server"
 
 [tool.setuptools.packages.find]
 where = ["src"]
-
-[tool.setuptools.package-data]
-"incierge.pro" = ["LICENSE-FSL"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests", "scripts/tests"]

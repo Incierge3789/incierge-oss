@@ -1,9 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-# SPDX-License-Identifier: LicenseRef-FSL-1.1-Apache-2.0
-# Licensed under the Functional Source License, Version 1.1, Apache 2.0 Future License
-# (FSL-1.1-Apache-2.0). See LICENSE-FSL in this directory.
-"""Pro: the deterministic oracle stage of the patch quarantine (``incierge quarantine check --oracles``).
+# SPDX-License-Identifier: Apache-2.0
+"""The deterministic oracle stage of the patch quarantine (``incierge quarantine check --oracles``).
 
 The product declares invariants in ``incierge.oracles.json`` at the repository root::
 
@@ -248,7 +246,7 @@ def run_one(spec: dict) -> dict:
         held, violations = check_idempotence(fn, x)
         return _fold(spec, held, violations, fn(copy.deepcopy(x)))
     except Exception as exc:  # noqa: BLE001 - an oracle that cannot run is `error` -> unmeasurable, said
-        print("[incierge.pro.oracles] %s: %s: %s" % (spec.get("id"), type(exc).__name__, exc), file=sys.stderr)
+        print("[incierge.oracles] %s: %s: %s" % (spec.get("id"), type(exc).__name__, exc), file=sys.stderr)
         return _err(spec, "%s: %s" % (type(exc).__name__, str(exc)[:160]))
 
 
@@ -278,7 +276,7 @@ def read_declaration(tree: Path) -> Optional[dict]:
     try:
         doc = json.loads(p.read_text(encoding="utf-8"))
     except (OSError, ValueError) as exc:
-        print("[incierge.pro.oracles] %s unreadable (%s)" % (p, type(exc).__name__), file=sys.stderr)
+        print("[incierge.oracles] %s unreadable (%s)" % (p, type(exc).__name__), file=sys.stderr)
         return None
     return doc if isinstance(doc, dict) else None
 

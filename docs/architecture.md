@@ -1,6 +1,6 @@
 # Architecture of Incierge
 
-Incierge provides machine-enforced governance, semantic sandboxing, and execution safety for autonomous AI software engineering workflows.
+Incierge is an OS / runtime security toolkit: lightweight process/worktree isolation, deterministic patch quarantine, model-free auto-rollback, and offline cryptographic verification primitives, plus machine-enforced repository checks, a lexical command sandbox, and execution safety for automated software engineering workflows.
 
 ---
 
@@ -9,7 +9,7 @@ Incierge provides machine-enforced governance, semantic sandboxing, and executio
 ```text
 ┌─────────────────────────────────────────────────────────────────────────────┐
 │                          1. Agent Interface Layer                           │
-│  - Model Context Protocol (MCP) Server (stdio JSON-RPC 2.0)                 │
+│  - Local stdio IPC Adapter (JSON-RPC 2.0, MCP-compatible)                   │
 │  - Universal Model Adapters (Claude / OpenAI / Gemini / Mock)                │
 │  - Zero External Dependencies (urllib & standard library)                   │
 └──────────────────────────────────────┬──────────────────────────────────────┘
@@ -32,7 +32,7 @@ Incierge provides machine-enforced governance, semantic sandboxing, and executio
                                        │
                                        v
 ┌─────────────────────────────────────────────────────────────────────────────┐
-│                          4. Governance & Content Guards                     │
+│                          4. Repository & Content Guards                     │
 │  - 3-Tier Forensic Content Scanner (docs/prereg.scan.md + config/literals)  │
 │  - Single Permitted Push Destination Enforcement                            │
 │  - Sprint Phase Lifecycle Gate (9 phases, forward-only, no skipping)        │
@@ -96,7 +96,7 @@ The Git Concurrency Lock Broker solves this without external daemons:
 
 ---
 
-## 4. Governance & Content Guards
+## 4. Repository & Content Guards
 
 ```text
                      docs/prereg.scan.md          <- the only pattern table
@@ -143,7 +143,17 @@ Positive-control payloads live in the pattern table, not in separate test files.
 
 ---
 
-## 5. What this does not claim
+## 5. Patch Quarantine, Rollback Reflex and Offline Verification
+
+- **Patch quarantine (`incierge.quarantine`, `incierge.oracles`)**: `incierge quarantine check` applies a diff in a throw-away `git worktree add --detach` and runs the named checks there in child processes, with model/API credentials removed from their environment; the caller's checkout is never touched. `--oracles` adds a deterministic stage: the oracles declared in `incierge.oracles.json` (invariance, conservation, metamorphic) run on the base tree and on the patched tree, and the base tree's declaration wins, so a patch cannot weaken the declaration it is judged by. Outcomes are pass / fail / unmeasurable, and unmeasurable is never a pass.
+- **Rollback reflex (`incierge.rollback`, `incierge.rollback_watch`)**: `incierge rollback` runs a probe and, when it fails, returns the working tree to a known-good commit and probes again; uncommitted work is backed up and stashed, never discarded. `incierge rollback watch` repeats this every interval and records each healthy HEAD as the new known-good. No model is called on either path.
+- **Offline verification (`incierge.licensing`)**: `incierge license verify` checks an Ed25519 signature (RFC 8032, pure Python) on a token against the public key embedded in the module. There is no network path and no environment or file path that supplies a public key. It is an optional primitive, and it is not called by any other command.
+
+All of the above is Apache-2.0, like the rest of the repository.
+
+---
+
+## 6. What this does not claim
 
 No priority and no superiority. Nothing here is asserted to be first, novel, or better than anything else, and the repository assumes contemporaneous work exists that it does not cite — a prior-art search has not been performed.
 

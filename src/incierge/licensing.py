@@ -1,6 +1,7 @@
 # SPDX-License-Identifier: Apache-2.0
 # -*- coding: utf-8 -*-
-"""Offline license token verifier: zero network, zero runtime dependency, fail closed.
+"""Offline Ed25519 signed-token verifier, an optional verification primitive: zero network, zero runtime
+dependency, fail closed. No other incierge command calls it or depends on its result.
 
 Token (env ``INCIERGE_LICENSE_KEY`` or ``incierge license verify --token-file``)::
 
@@ -14,7 +15,7 @@ Token (env ``INCIERGE_LICENSE_KEY`` or ``incierge license verify --token-file``)
 
 Trust anchor: ``TRUSTED_KEYRING`` (key_id -> 32-byte public key, hex) embedded below. It holds exactly one
 production public key, ``prod-2026-01``; a token naming any other key_id fails closed with ``unknown_key_id``. There is deliberately NO environment / file path that supplies a public key: such a
-path would let anyone forge licenses. Tests pass ``keyring=`` to :func:`verify_license` instead. No private key and
+path would let anyone forge tokens. Tests pass ``keyring=`` to :func:`verify_license` instead. No private key and
 no signer live in this module (a pure-Python signer exists only in the test helpers).
 
 Ed25519 verification is pure Python (RFC 8032 section 5.1.7, reference arithmetic) so the project keeps

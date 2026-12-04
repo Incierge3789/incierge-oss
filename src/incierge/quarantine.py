@@ -235,7 +235,7 @@ def quarantine_check(repo, *, patch=None, rng: Optional[str] = None, sha: Option
                      stage: Optional[Callable[..., List[dict]]] = None) -> dict:
     """Apply the diff in an isolated worktree and run the named checks there. See the module docstring for the
     verdicts. ``runner(argv, cwd, env, timeout) -> (rc, out, err)`` is injectable. ``stage`` is an optional extra item
-    producer ``stage(repo=, tree=, base_tree=, base=, changed=, doc=, timeout=) -> [items]`` (the Pro oracle stage);
+    producer ``stage(repo=, tree=, base_tree=, base=, changed=, doc=, timeout=) -> [items]`` (the oracle stage, ``incierge.oracles``);
     its items are folded into the same combination."""
     t0 = clock()
     budget = total_timeout() if timeout_s is None else float(timeout_s)

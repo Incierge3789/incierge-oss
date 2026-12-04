@@ -1601,8 +1601,8 @@ mod tests {
         std::fs::write(
             &funding,
             serde_json::json!({"pools": {
-                "gcp": {"remaining_usd": 24562.84, "expires_at": "2028-10-06"},
-                "aws": {"remaining_usd": 24923.26, "expires_at": null},
+                "gcp": {"remaining_usd": 1234.56, "expires_at": "2030-01-31"},
+                "aws": {"remaining_usd": 2000.0, "expires_at": null},
                 "openai": {"remaining_usd": null}}})
             .to_string(),
         )
@@ -1628,7 +1628,7 @@ mod tests {
         let (pools, cost, bad) = read_pools(&funding, &budget, &runs, now);
         assert!(bad.is_empty());
         let g = &pools["gcp"];
-        assert_eq!((g.remaining_micro_usd, g.expires_epoch), (Some(24_562_840_000), parse_ts("2028-10-06T00:00:00Z")));
+        assert_eq!((g.remaining_micro_usd, g.expires_epoch), (Some(1_234_560_000), parse_ts("2030-01-31T00:00:00Z")));
         assert_eq!((g.spent_window_micro_usd, g.runs_in_window, g.window_s), (1000, 2, DAY_S)); // refused and old rows left out
         assert_eq!(cost["agy"], 500.0);
         assert_eq!((pools["aws"].expires_epoch, pools["openai"].remaining_micro_usd), (None, None));

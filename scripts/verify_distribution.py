@@ -1,12 +1,12 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""scripts/verify_distribution.py — Distribution Build & Wheel Cleanroom Smoke Test (v0.3.0).
+"""scripts/verify_distribution.py — Distribution Build & Wheel Cleanroom Smoke Test (v0.3.1).
 
 Verifies:
   1. Wheel (platform-native when `cargo` is present, plus universal `py3-none-any` fallback)
      & Sdist build cleanly with standard PEP 517 toolchain.
   2. Wheel & Sdist contents audit:
-     - All Open-Core modules packaged; tests & internal configs excluded.
+     - All modules packaged; tests & internal configs excluded.
      - `METADATA` has zero `Requires-Dist`, includes `Project-URL:` entries, contains
        `pip install incierge`, and never regresses to `"not published on PyPI"`.
      - `sdist` bundles `Cargo.toml`, `Cargo.lock`, and `crates/incierge-kernel/`.
@@ -29,7 +29,7 @@ import zipfile
 
 REPO_ROOT = pathlib.Path(__file__).resolve().parent.parent
 DIST_DIR = REPO_ROOT / "dist"
-EXPECTED_VERSION = "0.3.0"
+EXPECTED_VERSION = "0.3.1"
 
 
 def run_cmd(
@@ -157,7 +157,7 @@ def main() -> int:
         if verify_metadata_text(zf.read(meta_name).decode("utf-8")) != 0:
             return 1
 
-    print("\n== 3. Isolated virtual environment full Open-Core smoke test ==")
+    print("\n== 3. Isolated virtual environment full smoke test ==")
     with tempfile.TemporaryDirectory() as tmp_dir:
         venv_dir = pathlib.Path(tmp_dir) / "test_venv"
         run_cmd([sys.executable, "-m", "venv", str(venv_dir)])

@@ -1,7 +1,8 @@
-# MCP サーバー 接続チュートリアル
+# ローカル stdio IPC アダプタ 接続チュートリアル（MCP 互換）
 
-Model Context Protocol (MCP) は、AI コーディングアシスタントが外部ツールを呼び出すためのプロトコルです。
-`incierge` には、標準ライブラリだけで動く stdio の MCP サーバー（JSON-RPC 2.0、1 行 1 JSON）が 2 つ入っています。
+`incierge` は OS / ランタイムのセキュリティツールキットです。その検査のうち 2 群は、別のローカルプロセスから
+stdio の IPC アダプタ（JSON-RPC 2.0、1 行 1 JSON、Model Context Protocol (MCP) のメッセージ形式）経由でも呼び出せるため、
+MCP 互換のクライアントから使えます。どちらも標準ライブラリだけで動きます。
 
 | サーバー | 起動コマンド | console script | ツール数 |
 |---|---|---|---|
@@ -45,7 +46,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
 `initialize` への実際の応答:
 
 ```json
-{"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {"listChanged": false}}, "serverInfo": {"name": "incierge-sandbox", "version": "0.3.0"}}}
+{"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {"listChanged": false}}, "serverInfo": {"name": "incierge-sandbox", "version": "0.3.1"}}}
 ```
 
 `tools/list` は上の 2 ツールを、それぞれ JSON Schema の `inputSchema` つきで返します。
@@ -148,7 +149,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
               '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' | incierge guard-mcp --repo .
 ```
 
-`initialize` の `serverInfo` は `{"name": "incierge-guard", "version": "0.3.0"}` です。
+`initialize` の `serverInfo` は `{"name": "incierge-guard", "version": "0.3.1"}` です。
 
 決定ログはハッシュ連鎖で、改ざん検知はできますが改ざん防止ではありません。決定記録のロックには POSIX の `fcntl` が必要です。
 

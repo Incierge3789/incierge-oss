@@ -2,3 +2,9 @@
 # crates/incierge-kernel/src/bus_protocol.rs:687 — the packet fixture's idempotency key is built from the fixture's
 # thread id and runner id; it is test data, not a credential. (2026-12-04)
 75951dabfe9d112d725b8c462696c9a92b6c617a:crates/incierge-kernel/src/bus_protocol.rs:generic-api-key:687
+crates/incierge-kernel/src/bus_protocol.rs:generic-api-key:687
+# tests/fixtures/hybrid_vectors.json — the "key" field of the fixture's keyring entry is the composite ML-DSA + Ed25519
+# PUBLIC key (hex) of throw-away test keys whose seeds are derived from public labels; it is test data, not a
+# credential, and the file holds no private key ("no_private_keys": true). (2026-12-04)
+22f6a5445b818bec2231ca96f74a3aba488fd32d:tests/fixtures/hybrid_vectors.json:generic-api-key:1
+tests/fixtures/hybrid_vectors.json:generic-api-key:1

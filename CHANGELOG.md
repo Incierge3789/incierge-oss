@@ -6,7 +6,7 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Until 1
 a minor version may contain breaking changes; they are listed under **Changed** or
 **Removed** with the migration step.
 
-## [0.4.0] - Unreleased (release candidate)
+## [0.4.0] - 2026-12-05
 
 Adds a post-quantum hybrid signature verification primitive and OS-level isolation for `quarantine check`, each with
 known-answer tests and negative controls. Existing Ed25519 tokens and existing quarantine calls behave as before.
@@ -41,12 +41,9 @@ known-answer tests and negative controls. Existing Ed25519 tokens and existing q
   read-only). `isolation.stage_covered` is true only under an `isolated` level; with `--isolation off`, a degraded backend
   or a custom runner it is false with `stage_not_covered_why`. `--isolation require` refuses (unmeasurable, nothing ran)
   when the stage cannot run isolated.
-
-### Fixed
-- A check that cannot start under an isolation wrapper is `unmeasurable`, not `fail`. The wrapper itself starts and
-  reports the failed exec with its own exit code (`sandbox-exec`: 71, `bwrap`: 1, `unshare`: 1 / 126 / 127), which the
-  0.4.0 candidate read as a check that ran and failed. The wrapper's own exec-failure line on stderr is now recognised;
-  a check that really ran and exited 71 or 1 is still measured (`fail`).
+- A check that cannot start under an isolation backend is `unmeasurable`, not `fail`. The wrapper itself starts and
+  reports the failed exec with its own exit code (`sandbox-exec`: 71, `bwrap`: 1, `unshare`: 1 / 126 / 127); its
+  exec-failure line on stderr is recognised. A check that really ran and exited 71 or 1 is still measured (`fail`).
 
 ## [0.3.2] - 2026-12-04
 

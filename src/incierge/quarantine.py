@@ -27,7 +27,11 @@ confirms (macOS sandbox-exec, Linux bwrap / unshare), with a scrubbed environmen
 carries ``isolation = {backend, level, guarantees}``; ``level`` is ``isolated`` / ``degraded`` / ``unmeasurable``, so a
 caller can see a run that was only env-scrubbed. ``--isolation require`` (or ``INCIERGE_QUARANTINE_ISOLATION=require``,
 ``require_isolation=True``) refuses to run any check unless the level is ``isolated`` (fail closed: unmeasurable).
-The oracle ``stage`` is not covered by this isolation; the result says so (``stage_covered: false``).
+The oracle ``stage`` runs through the same backend (``stage_isolated_runner``): each child (patched tree, base tree) gets
+its own spec whose only writable places are that tree and the private dir; the stage work dir and the oracle module are
+read-only views. ``isolation["stage_covered"]`` is true only when the stage ran under an ``isolated`` level; with
+``isolation=off`` (env scrub only), a custom runner or a degraded backend it is false and says why
+(``stage_not_covered_why``). A custom ``runner`` does not wrap the stage; under ``require`` that refuses the run.
 """
 from __future__ import annotations
 
@@ -219,6 +223,27 @@ def isolated_runner(backend: "iso.Backend", spec: "iso.IsolationSpec") -> Runner
         clean = iso.scrub_env(env, home=spec.private_home, tmp=spec.private_tmp)
         return default_runner(backend.wrap(spec, argv), cwd, clean, timeout, limits=True)
     return run
+
+
+def stage_isolated_runner(backend: "iso.Backend", private: Path, *, secret_paths: Sequence = (),
+                          read_paths: Sequence = ()) -> Runner:
+    """Runner for the oracle stage: one spec per child, keyed by the child's cwd (the tree it runs in), so the patched
+    tree and the base tree are each the only writable tree of their own run. ``read_paths`` stay read-only."""
+    def run(argv: List[str], cwd: str, env: Dict[str, str], timeout: float):
+        spec = iso.make_spec(cwd, private, secret_paths=secret_paths, read_paths=read_paths)
+        os.makedirs(spec.private_home, exist_ok=True)
+        os.makedirs(spec.private_tmp, exist_ok=True)
+        return isolated_runner(backend, spec)(argv, cwd, env, timeout)
+    return run
+
+
+def _accepts_runner(stage: Callable) -> bool:
+    import inspect
+    try:
+        params = inspect.signature(stage).parameters
+    except (TypeError, ValueError):
+        return False
+    return "runner" in params or any(p.kind == p.VAR_KEYWORD for p in params.values())
 
 
 def runs_pytest(argv: Sequence[str]) -> bool:
@@ -422,12 +447,14 @@ def quarantine_check(repo, *, patch=None, rng: Optional[str] = None, sha: Option
         if mode not in iso.MODES:
             return done("unmeasurable", "isolation mode %r is not one of %s" % (mode, "/".join(iso.MODES)))
         run_with = runner
-        if checks:
+        stage_runner: Optional[Runner] = None
+        if checks or stage is not None:
             if runner is not None:
                 doc["isolation"] = {"schema": iso.SCHEMA, "backend": "custom-runner", "level": iso.UNMEASURABLE,
                                     "why": "a caller-supplied runner is not isolated by this module"}
                 if mode == "require":
                     return done("unmeasurable", "isolation required but a custom runner is not verifiably isolated")
+                why_not = "a caller-supplied runner does not wrap the stage"
             else:
                 private = parent / "private"
                 spec = iso.make_spec(tree, private, secret_paths=secret_paths)
@@ -438,8 +465,18 @@ def quarantine_check(repo, *, patch=None, rng: Optional[str] = None, sha: Option
                     return done("unmeasurable", "isolation required but backend %s is %s: no check was run (fail closed)"
                                 % (rep["backend"], rep["level"]))
                 run_with = isolated_runner(backend, spec)
+                reads = [parent, Path(__file__).resolve().parent]
+                stage_runner = stage_isolated_runner(backend, private, secret_paths=secret_paths, read_paths=reads)
+                why_not = "" if rep["level"] == iso.ISOLATED else "isolation level is %s (mode %s)" % (rep["level"], mode)
             if stage is not None:
-                doc["isolation"]["stage_covered"] = False
+                doc["isolation"]["stage_covered"] = stage_runner is not None and not why_not
+                if why_not:
+                    doc["isolation"]["stage_not_covered_why"] = why_not
+                if stage_runner is not None and not _accepts_runner(stage):
+                    doc["isolation"]["stage_covered"] = False
+                    doc["isolation"]["stage_not_covered_why"] = "the stage callable takes no runner"
+                    if mode == "require":
+                        return done("unmeasurable", "isolation required but the stage cannot run isolated: nothing ran")
 
         results: List[dict] = []
         for cmd in checks:
@@ -448,8 +485,9 @@ def quarantine_check(repo, *, patch=None, rng: Optional[str] = None, sha: Option
                 continue
             results.append(run_check(cmd, str(tree), runner=run_with, timeout=max(1.0, min(left(), CHECK_TIMEOUT_S))))
         if stage is not None:
+            extra = {"runner": stage_runner} if stage_runner is not None and _accepts_runner(stage) else {}
             results.extend(stage(repo=repo, tree=tree, base_tree=base_tree, base=base, changed=changed, doc=doc,
-                                 timeout=max(1.0, left())))
+                                 timeout=max(1.0, left()), **extra))
         doc["items"] = results
         verdict = combine([i["result"] for i in results])
         why = "" if verdict == "pass" else "; ".join(

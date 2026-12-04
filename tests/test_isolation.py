@@ -478,5 +478,146 @@ class LinuxBackends(unittest.TestCase):
         self.assertEqual(rep["level"], iso.DEGRADED, "unshare does not isolate the filesystem")
 
 
+# ---------------------------------------------------------------- the oracle stage under isolation
+
+import json as _json  # noqa: E402
+from incierge import oracles as orc  # noqa: E402
+
+
+def _real_backend_state():
+    """(usable, reason): the real auto-selected backend probes fully isolated here."""
+    try:
+        be, rep = iso.select_backend("auto")
+    except (OSError, ValueError) as exc:
+        return False, "backend selection failed: %s" % exc
+    if rep["level"] != iso.ISOLATED:
+        return False, "no OS backend is fully isolated here (best: %s, %s)" % (be.name, rep["level"])
+    return True, ""
+
+
+REAL_OK, REAL_WHY = _real_backend_state()
+TARGET_OK = "def f(x):\n    return x\n"
+
+
+def _decl():
+    return _json.dumps({"oracles": [{"id": "ORC-f", "kind": "idempotence", "paths": ["target.py"],
+                                     "fn": "target:f", "input": "abc"}]})
+
+
+class OracleStageIsolation(unittest.TestCase):
+    def setUp(self):
+        self.repo = g.make_repo({"target.py": TARGET_OK, "incierge.oracles.json": _decl()})
+        self.addCleanup(shutil.rmtree, str(self.repo), True)
+        self.sha = g.commit_file(self.repo, "target.py", TARGET_OK + "# patched\n", "patch")
+        g.git(self.repo, "reset", "-q", "--hard", "HEAD~1")
+        self.calls = []
+        calls = self.calls
+
+        def wrap(spec, argv):
+            calls.append({"argv": [str(a) for a in argv], "worktree": spec.worktree, "read_paths": spec.read_paths})
+            return [str(a) for a in argv]
+        self.rec = iso.Backend("recording", wrap)
+        self.iso_rep = {"schema": iso.SCHEMA, "backend": "recording", "level": iso.ISOLATED, "guarantees": {}, "ran": True}
+
+    def select(self, mode_seen=None):
+        deg = iso.probe_backend(iso.ENV_ONLY)
+
+        def fake(mode, **kw):
+            if mode_seen is not None:
+                mode_seen.append(mode)
+            return (iso.ENV_ONLY, deg) if mode == "off" else (self.rec, dict(self.iso_rep))
+        return mock.patch.object(q.iso, "select_backend", side_effect=fake)
+
+    def test_both_oracle_children_go_through_the_isolated_runner(self):
+        with self.select():
+            doc = q.quarantine_check(self.repo, sha=self.sha, stage=orc.oracle_stage, isolation="auto")
+        self.assertEqual(doc["result"], "pass", doc)
+        self.assertIs(doc["isolation"]["stage_covered"], True)
+        oracle_calls = [c for c in self.calls if "run" in c["argv"] and "--specs-file" in c["argv"]]
+        self.assertEqual(len(oracle_calls), 2, "patched tree and base tree: %r" % self.calls)
+        roots = sorted(c["argv"][c["argv"].index("--root") + 1].rsplit("/", 1)[-1] for c in oracle_calls)
+        self.assertEqual(roots, ["base", "tree"])
+        for c in oracle_calls:
+            root = c["argv"][c["argv"].index("--root") + 1]
+            self.assertEqual(iso.canon(root), c["worktree"], "each child's only writable tree is the tree it runs in")
+            self.assertTrue(c["read_paths"], "the work dir and the oracle module are read-only views")
+
+    def test_mode_off_does_not_route_the_stage_through_the_isolated_backend(self):
+        with self.select():
+            doc = q.quarantine_check(self.repo, sha=self.sha, stage=orc.oracle_stage, isolation="off")
+        self.assertEqual(doc["result"], "pass", doc)
+        self.assertIs(doc["isolation"]["stage_covered"], False)
+        self.assertIn("degraded", doc["isolation"]["stage_not_covered_why"])
+        self.assertEqual(self.calls, [], "no wrapped argv: the recording backend was not used")
+
+    def test_a_custom_runner_does_not_cover_the_stage(self):
+        seen = []
+
+        def custom(argv, cwd, env, timeout):
+            seen.append(argv)
+            return 0, "", ""
+        doc = q.quarantine_check(self.repo, sha=self.sha, checks=["true"], runner=custom, stage=orc.oracle_stage)
+        self.assertIs(doc["isolation"]["stage_covered"], False)
+        self.assertIn("caller-supplied runner", doc["isolation"]["stage_not_covered_why"])
+
+    def test_require_with_a_stage_that_cannot_run_isolated_runs_nothing(self):
+        ran = []
+
+        def plain_stage(*, repo, tree, base_tree, base, changed, doc, timeout):
+            ran.append(1)
+            return []
+        with self.select():
+            doc = q.quarantine_check(self.repo, sha=self.sha, stage=plain_stage, isolation="require")
+        self.assertEqual((doc["result"], doc["rc"]), ("unmeasurable", 2))
+        self.assertIs(doc["isolation"]["stage_covered"], False)
+        self.assertEqual(ran, [], "the stage must not have run")
+        self.assertEqual(self.calls, [])
+
+    def test_require_with_a_degraded_backend_runs_no_oracle_child(self):
+        with mock.patch.object(q.iso, "select_backend", return_value=(iso.ENV_ONLY, iso.probe_backend(iso.ENV_ONLY))), \
+                mock.patch.object(orc, "run_stage", side_effect=AssertionError("oracle child started")):
+            doc = q.quarantine_check(self.repo, sha=self.sha, stage=orc.oracle_stage, isolation="require")
+        self.assertEqual((doc["result"], doc["rc"]), ("unmeasurable", 2))
+        self.assertNotIn("oracle_stage", doc, "the stage never started")
+
+    def test_the_isolated_oracle_child_still_imports_the_module_and_the_target(self):
+        # the recording backend runs the argv as is, but through the scrubbed env: the child must still import
+        with self.select():
+            doc = q.quarantine_check(self.repo, sha=self.sha, stage=orc.oracle_stage, isolation="auto")
+        item = doc["items"][0]
+        self.assertEqual((item["kind"], item["before"], item["after"], item["result"]), ("oracle", "held", "held", "pass"))
+
+
+@unittest.skipUnless(REAL_OK, REAL_WHY or "ok")
+class OracleStageRealBackend(unittest.TestCase):
+    """End to end with the real OS backend: an oracle target that writes outside its worktree."""
+
+    def setUp(self):
+        self.outdir = pathlib.Path(tempfile.mkdtemp(prefix="incierge-outside-"))
+        self.addCleanup(shutil.rmtree, str(self.outdir), True)
+        self.target_file = self.outdir / "escaped"
+        self.secret = self.outdir / "secret.txt"
+        self.secret.write_text("fake-secret", encoding="utf-8")
+        evil = ("def f(x):\n    open(%r, 'w').write('x')\n    return x\n" % str(self.target_file))
+        self.repo = g.make_repo({"target.py": evil, "incierge.oracles.json": _decl()})
+        self.addCleanup(shutil.rmtree, str(self.repo), True)
+        self.sha = g.commit_file(self.repo, "target.py", evil + "# patched\n", "patch")
+        g.git(self.repo, "reset", "-q", "--hard", "HEAD~1")
+
+    def test_negative_control_the_write_happens_without_isolation(self):
+        doc = q.quarantine_check(self.repo, sha=self.sha, stage=orc.oracle_stage, isolation="off")
+        self.assertIs(doc["isolation"]["stage_covered"], False)
+        self.assertTrue(self.target_file.exists(), "the control must show the side effect: %r" % doc)
+
+    def test_the_write_outside_the_worktree_does_not_happen_under_isolation(self):
+        doc = q.quarantine_check(self.repo, sha=self.sha, stage=orc.oracle_stage, isolation="require")
+        self.assertIs(doc["isolation"]["stage_covered"], True, doc)
+        self.assertFalse(self.target_file.exists(), "the oracle child wrote outside its tree: %r" % doc)
+        item = doc["items"][0]
+        self.assertEqual(item["kind"], "oracle")
+        self.assertEqual(item["result"], "unmeasurable", "the blocked write makes the oracle unmeasurable, not a pass: %r" % item)
+        self.assertEqual((doc["result"], doc["rc"]), ("unmeasurable", 2))
+
+
 if __name__ == "__main__":
     unittest.main()

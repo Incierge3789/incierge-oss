@@ -35,7 +35,7 @@ everything is `unmeasurable`. Overall level is `isolated` only if all four are `
 `incierge quarantine check --isolation ...`, env `INCIERGE_QUARANTINE_ISOLATION`. `auto` (default) uses the strongest
 probed backend and runs even if only degraded, but the result carries `isolation = {backend, level, guarantees}`.
 `require` runs no check unless the level is `isolated` (result `unmeasurable`, rc 2); a caller-supplied `runner` cannot be
-verified isolated and is refused under `require`. The oracle `stage` is not wrapped (`stage_covered: false`). Writes into
+verified isolated and is refused under `require`. The oracle `stage` children (patched tree and base tree) run through the same backend, each with its own spec (writable: that tree + the private dir; the stage work dir and the oracle module read-only); `stage_covered` is true only at level `isolated`, else false with `stage_not_covered_why`. Writes into
 the worktree's git admin dir (`git add` etc. inside a check) are not allowed by design.
 
 ## Benchmark
@@ -104,6 +104,6 @@ verdict is `unmeasurable` (rc 2). Overhead of env-only scrubbing alone: about 1 
 
 ### Not covered
 
-- The oracle stage of `quarantine check` is not wrapped (`stage_covered: false`).
+- The oracle stage is wrapped only when the level is `isolated` (`stage_covered`); under `off` / degraded / a custom runner it is env-scrubbed at most.
 - No probe for a process that outlives the run (macOS has no pid namespace; bwrap uses `--die-with-parent`).
 - Windows has no OS backend: `env-only`, always `degraded`.

@@ -36,7 +36,11 @@ known-answer tests and negative controls. Existing Ed25519 tokens and existing q
   Measured values: `docs/isolation_benchmark.md`.
 
 ### Notes
-- The oracle stage of `quarantine check` is not wrapped by the isolation backend (`stage_covered: false`).
+- The oracle stage of `quarantine check` runs through the same isolation backend: the patched-tree child and the base-tree
+  child each get their own spec (writable: that tree and the private dir only; the work dir and the oracle module are
+  read-only). `isolation.stage_covered` is true only under an `isolated` level; with `--isolation off`, a degraded backend
+  or a custom runner it is false with `stage_not_covered_why`. `--isolation require` refuses (unmeasurable, nothing ran)
+  when the stage cannot run isolated.
 
 ## [0.3.2] - 2026-12-04
 

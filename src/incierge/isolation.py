@@ -93,6 +93,7 @@ class IsolationSpec:
     secret_paths: Tuple[str, ...] = ()
     real_home: str = ""
     allow_network: bool = False
+    read_paths: Tuple[str, ...] = ()      # extra paths the child must SEE (read-only); never writable
 
     @property
     def private_home(self) -> str:
@@ -119,9 +120,10 @@ class IsolationSpec:
 
 
 def make_spec(worktree, private_dir, *, secret_paths: Sequence = (), real_home: Optional[str] = None,
-              allow_network: bool = False) -> IsolationSpec:
+              allow_network: bool = False, read_paths: Sequence = ()) -> IsolationSpec:
     return IsolationSpec(canon(worktree), canon(private_dir), tuple(canon(p) for p in secret_paths),
-                         real_home if real_home is not None else os.path.expanduser("~"), allow_network)
+                         real_home if real_home is not None else os.path.expanduser("~"), allow_network,
+                         tuple(canon(p) for p in read_paths))
 
 
 def sbpl_quote(path: str) -> str:
@@ -173,6 +175,9 @@ def bwrap_argv(spec: IsolationSpec, argv: Sequence[str], *, bwrap: str = "bwrap"
             out += ["--tmpfs", p]
         else:
             out += ["--ro-bind", "/dev/null", p]
+    for p in spec.read_paths:        # read-only views (a /tmp path would otherwise be hidden by the tmpfs)
+        if exists(p):
+            out += ["--ro-bind", p, p]
     for p in (spec.private_dir, spec.worktree):
         out += ["--bind", p, p]
     out += ["--chdir", spec.worktree, "--"]

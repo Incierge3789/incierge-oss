@@ -1,0 +1,3 @@
+# Pinned test vectors: their bytes are checked against tests/fixtures/wycheproof/SHA256SUMS, so no platform may
+# convert their line endings on checkout (a Windows runner with core.autocrlf=true otherwise rewrites LF to CRLF).
+tests/fixtures/wycheproof/** -text

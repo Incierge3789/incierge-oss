@@ -94,6 +94,25 @@ class WycheproofTests(unittest.TestCase):
         for fname, digest in sums.items():
             self.assertEqual(hashlib.sha256((WY / fname).read_bytes()).hexdigest(), digest, fname)
 
+    def test_vector_files_are_exempt_from_line_ending_conversion(self):
+        # The pinned digests hold only if checkout never rewrites the bytes; .gitattributes marks the vectors -text.
+        import shutil
+        import subprocess
+        git = shutil.which("git")
+        root = HERE.parent
+        if git is None or not (root / ".git").exists():
+            self.skipTest("not a git checkout (sdist or wheel): no checkout conversion can apply")
+        names = sorted(FILES) + ["SHA256SUMS"]
+        out = subprocess.run([git, "check-attr", "text", "--", *(f"tests/fixtures/wycheproof/{n}" for n in names)],
+                             cwd=root, capture_output=True, text=True, check=True).stdout.splitlines()
+        self.assertEqual(len(out), len(names))
+        for line in out:
+            self.assertTrue(line.endswith(": text: unset"), line)
+        # Negative control: an ordinary text file keeps the default, so the check is not vacuously true.
+        ctl = subprocess.run([git, "check-attr", "text", "--", "README.md"], cwd=root, capture_output=True,
+                             text=True, check=True).stdout.strip()
+        self.assertFalse(ctl.endswith(": text: unset"), ctl)
+
     def test_every_vector_every_path(self):
         total = collections.Counter()
         for fname, alg in FILES.items():

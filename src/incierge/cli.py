@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""incierge.cli — command-line interface for incierge (v0.4.0).
+"""incierge.cli — command-line interface for incierge (v0.4.1).
 
 CLI of the incierge Python package (no runtime dependencies):
 - `incierge init`: Scaffold a doctrine file (with `--full`: purpose file, conditions and observations ledgers)

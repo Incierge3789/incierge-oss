@@ -6,7 +6,7 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Until 1
 a minor version may contain breaking changes; they are listed under **Changed** or
 **Removed** with the migration step.
 
-## [Unreleased] - candidate for 0.4.1 / 0.5.0
+## [0.4.1] - 2026-12-05
 
 Conformance evidence for the signature primitives, a side-by-side isolation comparison, English-only public text and
 packaging metadata. One verifier change (strict public-key policy) found by the Wycheproof run.
@@ -31,6 +31,10 @@ packaging metadata. One verifier change (strict public-key policy) found by the 
   reason, never 0. See `docs/isolation_benchmark.md`.
 - `incierge loop defect-scan`: plain-English name of `incierge loop mahoraga-scan` (same behaviour; the old name keeps working).
 - `.pre-commit-hooks.yaml`: hooks `incierge-gate` and `incierge-doctor` for the pre-commit framework.
+- `action.yml`: a composite GitHub Action (`uses: Incierge3789/incierge-oss@v0.4.1`) that installs the matching
+  `incierge` release from PyPI and runs `incierge quarantine check`.
+- crates.io package support: `incierge-kernel` is publishable (`cargo install incierge-kernel`), and the release workflow
+  has an independent crates.io Trusted Publishing job whose outcome never affects the PyPI publish.
 - `crates/incierge-kernel`: `homepage`, `repository`, `readme`, `keywords`, `categories` and a bundled `LICENSE`;
   `cargo package` succeeds (20 files).
 
@@ -42,6 +46,7 @@ packaging metadata. One verifier change (strict public-key policy) found by the 
 - `scripts/scan_forensic.py` skips the vendored Wycheproof vectors only while their SHA-256 equals the pin in
   `tests/fixtures/wycheproof/SHA256SUMS` (a changed byte, or a file with no pin, is scanned as before).
 - The placeholder author e-mail was removed from `pyproject.toml` and `Cargo.toml`.
+- The crate `homepage` is now `https://incierge.jp/oss/`.
 
 ## [0.4.0] - 2026-12-05
 

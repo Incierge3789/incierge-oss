@@ -1,0 +1,103 @@
+name: "incierge quarantine check"
+description: >-
+  Apply a patch in a throw-away worktree and run your checks there under OS-level isolation
+  (incierge quarantine check). Installs the incierge release that matches this action's tag.
+author: "Incierge"
+branding:
+  icon: shield
+  color: gray-dark
+
+inputs:
+  version:
+    description: >-
+      incierge version to install from PyPI. Empty (default) = the version of the ref this action is used at
+      (uses: Incierge3789/incierge-oss@v0.4.1 installs incierge==0.4.1). A branch or sha ref needs an explicit version.
+    required: false
+    default: ""
+  python-version:
+    description: "Python version for actions/setup-python."
+    required: false
+    default: "3.12"
+  repo:
+    description: "Git repository to check (a checkout with enough history for sha or range)."
+    required: false
+    default: "."
+  sha:
+    description: "Quarantine this commit (its diff against its parent). Exactly one of sha, range, patch."
+    required: false
+    default: ""
+  range:
+    description: "Quarantine the diff A..B. Exactly one of sha, range, patch."
+    required: false
+    default: ""
+  patch:
+    description: "Quarantine this patch file (applied on HEAD). Exactly one of sha, range, patch."
+    required: false
+    default: ""
+  checks:
+    description: "Check commands run in the patched tree, one per line; exit 0 = pass."
+    required: false
+    default: ""
+  isolation:
+    description: "OS isolation of the checks: auto, require (refuse unless isolated) or off."
+    required: false
+    default: "auto"
+  oracles:
+    description: "Set to true to also run the declared deterministic oracles before vs after."
+    required: false
+    default: "false"
+
+runs:
+  using: composite
+  steps:
+    - name: Set up Python
+      uses: actions/setup-python@v5
+      with:
+        python-version: ${{ inputs.python-version }}
+
+    - name: Install incierge
+      shell: bash
+      env:
+        INPUT_VERSION: ${{ inputs.version }}
+        ACTION_REF: ${{ github.action_ref }}
+      run: |
+        set -euo pipefail
+        version="$INPUT_VERSION"
+        if [ -z "$version" ]; then
+          ref="${ACTION_REF#v}"
+          if [[ "$ref" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            version="$ref"
+          else
+            echo "incierge action: ref '${ACTION_REF}' is not a version tag; set the 'version' input" >&2
+            exit 2
+          fi
+        fi
+        python -m pip install --disable-pip-version-check "incierge==${version}"
+
+    - name: Run incierge quarantine check
+      shell: bash
+      env:
+        INPUT_REPO: ${{ inputs.repo }}
+        INPUT_SHA: ${{ inputs.sha }}
+        INPUT_RANGE: ${{ inputs.range }}
+        INPUT_PATCH: ${{ inputs.patch }}
+        INPUT_CHECKS: ${{ inputs.checks }}
+        INPUT_ISOLATION: ${{ inputs.isolation }}
+        INPUT_ORACLES: ${{ inputs.oracles }}
+      run: |
+        set -euo pipefail
+        args=(quarantine check --repo "$INPUT_REPO" --isolation "$INPUT_ISOLATION")
+        sources=0
+        if [ -n "$INPUT_SHA" ]; then args+=(--sha "$INPUT_SHA"); sources=$((sources + 1)); fi
+        if [ -n "$INPUT_RANGE" ]; then args+=(--range "$INPUT_RANGE"); sources=$((sources + 1)); fi
+        if [ -n "$INPUT_PATCH" ]; then args+=(--patch "$INPUT_PATCH"); sources=$((sources + 1)); fi
+        if [ "$sources" -ne 1 ]; then
+          echo "incierge action: set exactly one of sha, range, patch (got ${sources})" >&2
+          exit 2
+        fi
+        while IFS= read -r line; do
+          if [ -n "$line" ]; then args+=(--check "$line"); fi
+        done <<< "$INPUT_CHECKS"
+        if [ "$INPUT_ORACLES" = "true" ]; then args+=(--oracles); fi
+        # rc 0 = pass, 1 = a check failed, 2 = unmeasurable (never read as a pass)
+        exec incierge "${args[@]}"

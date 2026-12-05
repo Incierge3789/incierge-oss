@@ -46,7 +46,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
 `initialize` への実際の応答:
 
 ```json
-{"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {"listChanged": false}}, "serverInfo": {"name": "incierge-sandbox", "version": "0.4.0"}}}
+{"jsonrpc": "2.0", "id": 1, "result": {"protocolVersion": "2024-11-05", "capabilities": {"tools": {"listChanged": false}}, "serverInfo": {"name": "incierge-sandbox", "version": "0.4.1"}}}
 ```
 
 `tools/list` は上の 2 ツールを、それぞれ JSON Schema の `inputSchema` つきで返します。
@@ -149,7 +149,7 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
               '{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}' | incierge guard-mcp --repo .
 ```
 
-`initialize` の `serverInfo` は `{"name": "incierge-guard", "version": "0.4.0"}` です。
+`initialize` の `serverInfo` は `{"name": "incierge-guard", "version": "0.4.1"}` です。
 
 決定ログはハッシュ連鎖で、改ざん検知はできますが改ざん防止ではありません。決定記録のロックには POSIX の `fcntl` が必要です。
 

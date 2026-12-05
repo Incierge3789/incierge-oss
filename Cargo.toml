@@ -3,9 +3,9 @@ members = ["crates/incierge-kernel"]
 resolver = "2"
 
 [workspace.package]
-version = "0.4.0"
+version = "0.4.1"
 edition = "2021"
 license = "Apache-2.0"
 authors = ["Incierge Open Source Authors"]
-homepage = "https://incierge.jp"
+homepage = "https://incierge.jp/oss/"
 repository = "https://github.com/Incierge3789/incierge-oss"

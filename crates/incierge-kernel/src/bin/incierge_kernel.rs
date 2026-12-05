@@ -198,7 +198,7 @@ fn cmd_beads_validate(args: &[String]) {
         );
         println!();
         if report.errors.is_empty() && report.warnings.is_empty() {
-            println!("  ✓ ALL CLEAR — 立体化の種 4/4 完全 (4/4 Core Domains PASS)");
+            println!("  ✓ ALL CLEAR (4/4 Core Domains PASS)");
             println!("============================================================");
         } else {
             if !report.errors.is_empty() {
@@ -466,7 +466,7 @@ fn cmd_supervisor_route(args: &[String]) {
             Ok(txt) => txt,
             Err(e) => {
                 eprintln!(
-                    "走査不能 (0 件と読まない): supervisor-route failed to read --facts-file '{}': {}",
+                    "unmeasurable (zero results are never read as success): supervisor-route failed to read --facts-file '{}': {}",
                     facts_file, e
                 );
                 process::exit(1);
@@ -477,7 +477,7 @@ fn cmd_supervisor_route(args: &[String]) {
     };
 
     if raw.trim().is_empty() {
-        eprintln!("判定不能 (0 件と読まない): supervisor-route received empty facts payload");
+        eprintln!("indeterminate (an empty input is never read as a pass): supervisor-route received empty facts payload");
         process::exit(1);
     }
 
@@ -485,7 +485,7 @@ fn cmd_supervisor_route(args: &[String]) {
         Ok(f) => f,
         Err(e) => {
             eprintln!(
-                "判定不能 (0 件と読まない): supervisor-route failed to parse SessionFactSnapshot JSON: {}",
+                "indeterminate (an empty input is never read as a pass): supervisor-route failed to parse SessionFactSnapshot JSON: {}",
                 e
             );
             process::exit(1);
@@ -649,7 +649,7 @@ fn cmd_hook_replay_eval(args: &[String]) {
             Ok(txt) => txt,
             Err(e) => {
                 eprintln!(
-                    "走査不能 (0 件と読まない): hook-replay-eval failed to read --tasks-file '{}': {}",
+                    "unmeasurable (zero results are never read as success): hook-replay-eval failed to read --tasks-file '{}': {}",
                     tasks_file, e
                 );
                 process::exit(1);
@@ -660,7 +660,7 @@ fn cmd_hook_replay_eval(args: &[String]) {
     };
 
     if raw.trim().is_empty() {
-        eprintln!("判定不能 (0 件と読まない): hook-replay-eval received empty tasks payload");
+        eprintln!("indeterminate (an empty input is never read as a pass): hook-replay-eval received empty tasks payload");
         process::exit(1);
     }
 
@@ -668,7 +668,7 @@ fn cmd_hook_replay_eval(args: &[String]) {
         Ok(t) => t,
         Err(e) => {
             eprintln!(
-                "判定不能 (0 件と読まない): hook-replay-eval failed to parse ReplayTaskCase list JSON: {}",
+                "indeterminate (an empty input is never read as a pass): hook-replay-eval failed to parse ReplayTaskCase list JSON: {}",
                 e
             );
             process::exit(1);
@@ -811,7 +811,7 @@ fn cmd_supervisor_shadow_eval(args: &[String]) {
             Ok(txt) => txt,
             Err(e) => {
                 eprintln!(
-                    "走査不能 (0 件と読まない): supervisor-shadow-eval failed to read --samples-file '{}': {}",
+                    "unmeasurable (zero results are never read as success): supervisor-shadow-eval failed to read --samples-file '{}': {}",
                     samples_file, e
                 );
                 process::exit(1);
@@ -822,7 +822,7 @@ fn cmd_supervisor_shadow_eval(args: &[String]) {
     };
 
     if raw.trim().is_empty() {
-        eprintln!("判定不能 (0 件と読まない): supervisor-shadow-eval received empty samples payload");
+        eprintln!("indeterminate (an empty input is never read as a pass): supervisor-shadow-eval received empty samples payload");
         process::exit(1);
     }
 
@@ -830,7 +830,7 @@ fn cmd_supervisor_shadow_eval(args: &[String]) {
         Ok(s) => s,
         Err(e) => {
             eprintln!(
-                "判定不能 (0 件と読まない): supervisor-shadow-eval failed to parse ShadowSample list JSON: {}",
+                "indeterminate (an empty input is never read as a pass): supervisor-shadow-eval failed to parse ShadowSample list JSON: {}",
                 e
             );
             process::exit(1);
@@ -1589,7 +1589,7 @@ fn cmd_scout_complete(args: &[String]) {
                 process::exit(0);
             }
             Err(e) => {
-                eprintln!("scout-complete (mahoraga) failed: {}", e);
+                eprintln!("scout-complete (recurring-defect queue) failed: {}", e);
                 process::exit(1);
             }
         }

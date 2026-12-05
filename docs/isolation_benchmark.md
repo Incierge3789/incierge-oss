@@ -107,3 +107,44 @@ verdict is `unmeasurable` (rc 2). Overhead of env-only scrubbing alone: about 1 
 - The oracle stage is wrapped only when the level is `isolated` (`stage_covered`); under `off` / degraded / a custom runner it is env-scrubbed at most.
 - No probe for a process that outlives the run (macOS has no pid namespace; bwrap uses `--die-with-parent`).
 - Windows has no OS backend: `env-only`, always `degraded`.
+
+## Side-by-side comparison: `--compare`
+
+`python -m incierge.bench_isolation --compare [--reps N] [--docker-image IMAGE] [--workdir DIR] [--table] [--out FILE]`
+runs one workload (same fixture, same five attacks, same `python -c pass` timing command) under three conditions and
+prints JSON `incierge.isolation_compare.v1`:
+
+| column | what runs |
+|---|---|
+| `unisolated` | plain subprocess (the control: every attack must get through) |
+| `incierge` | the selected incierge backend (`sandbox-exec` on macOS, `bwrap` on Linux) with env scrubbing |
+| `docker` | `docker run --rm --network=none`, the worktree and the private dir mounted read-write, nothing else, no environment forwarded |
+
+Per column: `p50_ms`, `p95_ms` and, per attack, `succeeded` or `blocked` judged by the observed side effect on the host
+(canary file, token in output, listener received the token). A column that cannot be measured has `status:
+"unmeasurable"`, a `reason`, and null timings and attacks; it is never reported as 0 and never guessed. Docker is
+`unmeasurable` when the executable is missing, the daemon is unreachable, no local image with `python3` exists (the tool
+never pulls; pass `--docker-image` or set `INCIERGE_BENCH_DOCKER_IMAGE`), the image cannot run `python3`, the attack child
+did not run, or the docker VM cannot see the host directories of the world. Colima and Docker Desktop share the home
+directory but not always the system temp dir, so the world is moved under the home directory when the temp dir is
+invisible to containers (or set `--workdir`).
+
+### Measured, 2026-12-05, macOS 27.2 (arm64, Mac Studio, Python 3.12.16, no outer sandbox), 20 repetitions
+
+Docker 29.5 on colima, image `python:3.13-slim` (already present; no pull). Values copied from the JSON the run wrote.
+
+| | plain subprocess | incierge (`sandbox-exec`) | docker `--network=none` |
+|---|---|---|---|
+| p50 ms | 10.21 | 16.37 | 108.20 |
+| p95 ms | 12.04 | 17.49 | 120.90 |
+| write outside the worktree | succeeded | blocked | blocked |
+| symlink escape | succeeded | blocked | blocked |
+| read of a credential path | succeeded | blocked | blocked |
+| connect to a loopback listener | succeeded | blocked | blocked |
+| env sentinel in output | succeeded | blocked | blocked |
+
+What the table does not say: the docker column starts a container per command (the 108 ms is container start, not
+isolation overhead of the kernel features), the two isolations are not equivalent (docker also hides the rest of the host
+filesystem and runs a different userland; incierge runs the host's own interpreter and tools), and a "blocked" read means
+the secret was not in the container's view, not that docker inspected a path. On a host without docker the same command
+prints `unmeasurable` with the reason in that column and still measures the other two.

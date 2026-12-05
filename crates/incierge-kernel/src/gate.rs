@@ -386,7 +386,7 @@ pub fn validate_beads_four_domains(
     let total_records = stats.tasks + stats.decisions + stats.failures;
     if total_records == 0 {
         d4_antitaut.errors.push(format!(
-            "[anti-tautology] {} のレコードが 0 件です (project={}, 0件と正常完了を混同しない fail-closed)",
+            "[anti-tautology] {} has zero records (project={}; an empty set is never read as success, fail-closed)",
             sprint_id, project
         ));
     }
@@ -398,7 +398,7 @@ pub fn validate_beads_four_domains(
         if sid.is_empty() || sid == "S000" {
             d1_schema
                 .errors
-                .push(format!("[task {}] sprint_id 未設定 (値: {:?})", tid, sid));
+                .push(format!("[task {}] sprint_id is not set (value: {:?})", tid, sid));
             stats.missing_sprint_id += 1;
         }
         let ptag = t.get("pattern_tag").and_then(|v| v.as_str()).unwrap_or("");
@@ -406,7 +406,7 @@ pub fn validate_beads_four_domains(
         if ptag.is_empty() && ttype != "goal" {
             d1_schema
                 .errors
-                .push(format!("[task {}] pattern_tag 未設定", tid));
+                .push(format!("[task {}] pattern_tag is not set", tid));
             stats.missing_pattern_tag += 1;
         }
     }
@@ -417,14 +417,14 @@ pub fn validate_beads_four_domains(
         if sid.is_empty() || sid == "S000" {
             d1_schema
                 .errors
-                .push(format!("[decision {}] sprint_id 未設定 (値: {:?})", did, sid));
+                .push(format!("[decision {}] sprint_id is not set (value: {:?})", did, sid));
             stats.missing_sprint_id += 1;
         }
         let ptag = d.get("pattern_tag").and_then(|v| v.as_str()).unwrap_or("");
         if ptag.is_empty() {
             d1_schema
                 .errors
-                .push(format!("[decision {}] pattern_tag 未設定", did));
+                .push(format!("[decision {}] pattern_tag is not set", did));
             stats.missing_pattern_tag += 1;
         }
     }
@@ -435,26 +435,26 @@ pub fn validate_beads_four_domains(
         if sid.is_empty() || sid == "S000" {
             d1_schema
                 .errors
-                .push(format!("[failure {}] sprint_id 未設定 (値: {:?})", fid, sid));
+                .push(format!("[failure {}] sprint_id is not set (value: {:?})", fid, sid));
             stats.missing_sprint_id += 1;
         }
         let ptag = f.get("pattern_tag").and_then(|v| v.as_str()).unwrap_or("");
         if ptag.is_empty() {
             d1_schema
                 .errors
-                .push(format!("[failure {}] pattern_tag 未設定", fid));
+                .push(format!("[failure {}] pattern_tag is not set", fid));
             stats.missing_pattern_tag += 1;
         }
         match f.get("recurrence") {
             None => {
                 d1_schema
                     .errors
-                    .push(format!("[failure {}] recurrence フィールド未設定", fid));
+                    .push(format!("[failure {}] recurrence field is not set", fid));
                 stats.missing_recurrence += 1;
             }
             Some(v) if !v.is_boolean() => {
                 d1_schema.errors.push(format!(
-                    "[failure {}] recurrence 値が不正 (値: {}, true/false のみ許可)",
+                    "[failure {}] recurrence value is invalid (value: {}; only true/false allowed)",
                     fid, v
                 ));
                 stats.missing_recurrence += 1;
@@ -477,7 +477,7 @@ pub fn validate_beads_four_domains(
         match t.get("release_version").and_then(|v| v.as_str()).unwrap_or("") {
             "" => {
                 d3_lifecycle.errors.push(format!(
-                    "[task {}] release_version 未設定（Done タスクには必須）",
+                    "[task {}] release_version is not set (required for Done tasks)",
                     tid
                 ));
                 stats.missing_release_version_error += 1;
@@ -489,7 +489,7 @@ pub fn validate_beads_four_domains(
             "" => {
                 d3_lifecycle
                     .errors
-                    .push(format!("[task {}] git_tag 未設定（Done タスクには必須）", tid));
+                    .push(format!("[task {}] git_tag is not set (required for Done tasks)", tid));
                 stats.missing_git_tag_error += 1;
             }
             "UNVERIFIED" => unverified_tag += 1,
@@ -498,14 +498,14 @@ pub fn validate_beads_four_domains(
     }
     if unverified_rel > 0 {
         d3_lifecycle.warnings.push(format!(
-            "tasks: {}/{} 件が release_version=UNVERIFIED（Known-Unknown）",
+            "tasks: {}/{} entries have release_version=UNVERIFIED (Known-Unknown)",
             unverified_rel,
             done_tasks.len()
         ));
     }
     if unverified_tag > 0 {
         d3_lifecycle.warnings.push(format!(
-            "tasks: {}/{} 件が git_tag=UNVERIFIED（Known-Unknown）",
+            "tasks: {}/{} entries have git_tag=UNVERIFIED (Known-Unknown)",
             unverified_tag,
             done_tasks.len()
         ));
@@ -517,12 +517,12 @@ pub fn validate_beads_four_domains(
             None => {
                 if requirement_origin_cutoff_active {
                     d4_antitaut.errors.push(format!(
-                        "[requirement-origin] sprint_md 不在: project={} sprint={} (fail-closed default-deny)",
+                        "[requirement-origin] sprint_md missing: project={} sprint={} (fail-closed default-deny)",
                         project, sprint_id
                     ));
                 } else if enforce_cutoff_active && stats.done_tasks > 0 {
                     d3_lifecycle.warnings.push(format!(
-                        "[harness] sprint_md 不在: project={} sprint={}",
+                        "[harness] sprint_md missing: project={} sprint={}",
                         project, sprint_id
                     ));
                 }
@@ -536,7 +536,7 @@ pub fn validate_beads_four_domains(
                     match extract_meta_block(&text_no_fence) {
                         None => {
                             d1_schema.errors.push(format!(
-                                "[requirement-origin] OR-001 違反: `## メタ` block 不在: {}",
+                                "[requirement-origin] OR-001 violation: `## メタ` block missing: {}",
                                 md_path.display()
                             ));
                         }
@@ -544,14 +544,14 @@ pub fn validate_beads_four_domains(
                             match extract_meta_field(&meta_block, "requirement_origin") {
                                 None => {
                                     d1_schema.errors.push(format!(
-                                        "[requirement-origin] OR-001 違反: frontmatter に `- requirement_origin: <value>` 必須: {}",
+                                        "[requirement-origin] OR-001 violation: frontmatter requires `- requirement_origin: <value>`: {}",
                                         md_path.display()
                                     ));
                                 }
                                 Some(origin_val) => {
                                     if !VALID_REQUIREMENT_ORIGINS.contains(&origin_val.as_str()) {
                                         d1_schema.errors.push(format!(
-                                            "[requirement-origin] OR-002 違反: value '{}' が enum 外: {}",
+                                            "[requirement-origin] OR-002 violation: value '{}' is outside the enum: {}",
                                             origin_val,
                                             md_path.display()
                                         ));
@@ -560,7 +560,7 @@ pub fn validate_beads_four_domains(
                                             .unwrap_or_default();
                                         if ev.is_empty() {
                                             d1_schema.errors.push(format!(
-                                                "[requirement-origin] OR-003 違反: `- origin_evidence: <text>` 必須 (value={}): {}",
+                                                "[requirement-origin] OR-003 violation: `- origin_evidence: <text>` is required (value={}): {}",
                                                 origin_val,
                                                 md_path.display()
                                             ));
@@ -576,7 +576,7 @@ pub fn validate_beads_four_domains(
                                             }
                                             if referenced_d.is_empty() {
                                                 d2_ref.errors.push(format!(
-                                                    "[requirement-origin] OR-004 違反: value=claude_self_initiated は origin_evidence に panel decision_id (D-NNN) 必須: {}",
+                                                    "[requirement-origin] OR-004 violation: value=claude_self_initiated requires a panel decision_id (D-NNN) in origin_evidence: {}",
                                                     md_path.display()
                                                 ));
                                             } else {
@@ -603,7 +603,7 @@ pub fn validate_beads_four_domains(
                                                     .collect();
                                                 if !unverified.is_empty() {
                                                     d2_ref.errors.push(format!(
-                                                        "[requirement-origin] OR-004b 違反: claude_self_initiated の D-NNN が decision_log で存在+結びつき検証できない: unverified={:?}, file={}",
+                                                        "[requirement-origin] OR-004b violation: the D-NNN of claude_self_initiated cannot be verified as present and linked in decision_log: unverified={:?}, file={}",
                                                         unverified,
                                                         md_path.display()
                                                     ));
@@ -629,7 +629,7 @@ pub fn validate_beads_four_domains(
                                 .any(|t| t.get("status").and_then(|v| v.as_str()) != Some("Done"));
                             if has_todo_dag || has_unfinished_ledger_task {
                                 d3_lifecycle.errors.push(format!(
-                                    "[lifecycle-state] F-1062 違反: sprint status=Done ですが未完了タスクが存在します (todo_dag={}, unfinished_ledger={}): {}",
+                                    "[lifecycle-state] F-1062 violation: sprint status=Done but unfinished tasks exist (todo_dag={}, unfinished_ledger={}): {}",
                                     has_todo_dag,
                                     has_unfinished_ledger_task,
                                     md_path.display()
@@ -657,7 +657,7 @@ pub fn validate_beads_four_domains(
                     match harness_val {
                         None => {
                             d1_schema.errors.push(format!(
-                                "[harness] `harness=...` 行が sprint_md に無い: {}",
+                                "[harness] no `harness=...` line in sprint_md: {}",
                                 md_path.display()
                             ));
                         }
@@ -670,13 +670,13 @@ pub fn validate_beads_four_domains(
                                 || norm == "single-thread-or-harness-suggest";
                             if !valid {
                                 d1_schema.errors.push(format!(
-                                    "[harness] 不正な値 `{}`（許容: parallel-N / critique-loop / single-thread）",
+                                    "[harness] invalid value `{}` (allowed: parallel-N / critique-loop / single-thread)",
                                     h
                                 ));
                             } else {
                                 if critique_loop_projects().iter().any(|p| p == project) && norm != "critique-loop" {
                                     d3_lifecycle.errors.push(format!(
-                                        "[harness] project={} は critique-loop 必須。現値: {}",
+                                        "[harness] project={} requires critique-loop. Current value: {}",
                                         project, h
                                     ));
                                 }
@@ -690,7 +690,7 @@ pub fn validate_beads_four_domains(
                                         .count();
                                     if iter_count < 3 {
                                         d3_lifecycle.errors.push(format!(
-                                            "[harness] critique-loop 宣言だが /cross-review 記録が {}/3 件",
+                                            "[harness] critique-loop declared but only {}/3 /cross-review records found",
                                             iter_count
                                         ));
                                     }
@@ -704,7 +704,7 @@ pub fn validate_beads_four_domains(
                         match extract_phase_body(&text_no_fence, phase) {
                             None => {
                                 d3_lifecycle.errors.push(format!(
-                                    "[phase-body] {} セクションが sprint_md に無い: {}",
+                                    "[phase-body] {} section missing from sprint_md: {}",
                                     phase,
                                     md_path.display()
                                 ));
@@ -713,7 +713,7 @@ pub fn validate_beads_four_domains(
                                 let stripped = strip_markdown_light(&body);
                                 if stripped.chars().count() < 200 {
                                     d3_lifecycle.errors.push(format!(
-                                        "[phase-body] {} 本文が短すぎる({}<200文字): {}",
+                                        "[phase-body] {} body too short ({}<200 characters): {}",
                                         phase,
                                         stripped.chars().count(),
                                         md_path.display()

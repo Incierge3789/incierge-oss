@@ -12,7 +12,7 @@ import subprocess
 import sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-# 走査不能 / 判定不能: テストディレクトリが存在しない場合は 0 件と読まない
+# Unmeasurable / indeterminate: a missing test directory is never read as zero findings
 TESTS = sorted((ROOT / "scripts/tests").glob("test_*.py")) + sorted((ROOT / "tests").glob("test_*.py"))
 
 

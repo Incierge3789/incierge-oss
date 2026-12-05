@@ -1,40 +1,44 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""恒真の対照を機械検出する gate (測定系 / 4 回目の再発防止)。
+"""Gate that mechanically detects tautological controls (measurement system; fourth-recurrence prevention).
 
-## なぜ在るか
+## Why this exists
 
-`check(..., True)` 型の**何も測っていない対照**を 4 回踏んだ:
+Controls of the `check(..., True)` kind, which measure nothing, have bitten us four times:
 
-- A-1b の空判定対照
-- boot-check D1 (lane 不明を『他 lane』として緑にする挙動を正しいものとして固定)
-- A-1c B5 (strip 処理を通していないので、import の無いソースを渡していただけ)
-- A-1d F2 (`not ("2099-01-01" <= "2008-07-28")` の定数比較)
+- the empty-population control in A-1b
+- boot-check D1 (pinned "unknown lane is green as 'other lane'" as correct behavior)
+- A-1c B5 (never went through the strip step; it just passed in a source with no imports)
+- A-1d F2 (constant comparison `not ("2099-01-01" <= "2008-07-28")`)
 
-**個別修理では 5 回目が来る。** 検出を機械化する。
+**Fixing them one by one invites a fifth.** Detection is therefore mechanized.
 
-## 何を恒真とみなすか (3 形)
+## What counts as tautological (3 forms)
 
-1. `constant`       — 比較の両辺が定数、または第 2 引数が `True` / 非空リテラル
-2. `no_subject`     — その対照 block が**被検体を一度も呼んでいない**
-                      (import した module 名も、`subprocess` も現れない)
-3. `hardcoded_expect` — 期待値が literal で、被検体側の式を参照していない
-                      (= 本体が変わっても対照は落ちない)
+1. `constant`       - both sides of the comparison are constants, or the second
+                      argument is `True` / a non-empty literal
+2. `no_subject`     - the control block **never calls the subject under test**
+                      (no imported module name and no `subprocess` appears)
+3. `hardcoded_expect` - the expected value is a literal and does not reference any
+                      expression on the subject side (the control would not fail
+                      even if the implementation changed)
 
-**1 と 2 は機械で確実に判る。3 は近似**なので、検出したら理由つきで一覧に出し、
-gate は 1 と 2 でのみ block する (近似で止めない)。
+**Forms 1 and 2 are decided reliably by machine; form 3 is an approximation.**
+Findings are listed with reasons, but the gate blocks only on 1 and 2 (it does
+not stop on an approximation).
 
-## 例外
+## Exceptions
 
-`records/tautological_control_exceptions.json` に既存の非準拠を登録する。
-**ratchet は path 集合で比較する** — 件数だけだと入れ替えで穴を維持できる
-(空判定 gate で同じ修理をした)。
+Existing non-compliant files are registered in `records/tautological_control_exceptions.json`.
+**The ratchet compares path sets** - a bare count could be kept constant by swapping
+entries while keeping the hole open (the same repair was made in the empty-population gate).
 
-## 対照ファイルを列挙できない時
+## When control files cannot be enumerated
 
-対照ファイルを列挙できなければ **rc=2** (0 件と読まない)。
+If the control files cannot be enumerated, the result is **rc=2** (an empty or unreadable
+population is never read as zero findings).
 
-exit 0 = 違反なし / 1 = 違反 / 2 = 判定不能
+exit 0 = no violation / 1 = violation / 2 = indeterminate
 """
 from __future__ import annotations
 
@@ -53,19 +57,19 @@ CONTROL_GLOBS = ("scripts/tests/test_*.py",)
 
 
 def control_files(repo: pathlib.Path = REPO) -> list | None:
-    """対照ファイルの母集合。**列挙できなければ None** (0 件と区別する)。"""
+    """Population of control files. **None if it cannot be enumerated** (distinct from an empty list)."""
     try:
         out = []
         for g in CONTROL_GLOBS:
             out.extend(sorted(repo.glob(g)))
         return out if out else None
     except OSError as _e:
-        print(f"[tautological_control_gate] {type(_e).__name__}: {_e} — fail-open で継続 (黙って握り潰さない)", file=sys.stderr)
+        print(f"[tautological_control_gate] {type(_e).__name__}: {_e} - continuing fail-open (never swallowed silently)", file=sys.stderr)
         return None
 
 
 def _is_constant(node: ast.AST) -> bool:
-    """定数、または定数だけからなる比較か。"""
+    """Whether the node is a constant, or a comparison made only of constants."""
     if isinstance(node, ast.Constant):
         return True
     if isinstance(node, ast.UnaryOp):
@@ -79,7 +83,7 @@ def _is_constant(node: ast.AST) -> bool:
 
 
 def scan_file(path: pathlib.Path) -> dict:
-    """1 ファイルの対照を走査する。**読めなければ unmeasurable**。"""
+    """Scan the controls in one file. **Unmeasurable if it cannot be read.**"""
     try:
         src = path.read_text(encoding="utf-8", errors="replace")
         tree = ast.parse(src)
@@ -87,16 +91,16 @@ def scan_file(path: pathlib.Path) -> dict:
         return {"path": str(path), "unmeasurable": f"{type(e).__name__}: {e}"}
     findings = []
     calls = 0
-    # **偽陽性を絞る** (2026-08-12 実測):
-    #  - `except` 節の中の `check(..., True)` は「その分岐に来たこと自体が証拠」
-    #    なので恒真ではない
-    #  - `check(..., False, 理由)` は意図的な失敗マーカーであって対照ではない
+    # **Narrow false positives** (measured 2026-08-12):
+    #  - `check(..., True)` inside an `except` clause is not tautological: reaching
+    #    that branch is itself the evidence
+    #  - `check(..., False, reason)` is a deliberate failure marker, not a control
     in_except = set()
     for h in ast.walk(tree):
         if isinstance(h, ast.ExceptHandler):
             for n in ast.walk(h):
                 in_except.add(id(n))
-    # ファイル内で「被検体を呼んでいる」ことの証拠 (module 経由 / subprocess)
+    # Evidence that the file calls the subject under test (via a module / subprocess)
     subject_used = any(
         isinstance(n, ast.Attribute) and isinstance(n.value, ast.Name)
         and n.value.id.isupper() for n in ast.walk(tree)) or "subprocess" in src
@@ -109,7 +113,7 @@ def scan_file(path: pathlib.Path) -> dict:
             continue
         cond = node.args[1]
         name = (node.args[0].value if isinstance(node.args[0], ast.Constant)
-                else "<式>")
+                else "<expr>")
         if isinstance(cond, ast.Constant) and cond.value is False:
             continue
         if id(node) in in_except:
@@ -117,10 +121,10 @@ def scan_file(path: pathlib.Path) -> dict:
         if _is_constant(cond):
             findings.append({"line": node.lineno, "control": str(name)[:60],
                              "kind": "constant",
-                             "why": "比較の両辺が定数 — 本体が壊れても落ちない"})
+                             "why": "both sides of the comparison are constants - would not fail even if the implementation broke"})
     if calls and not subject_used:
-        findings.append({"line": 0, "control": "(ファイル全体)", "kind": "no_subject",
-                         "why": "被検体を一度も呼んでいない (module 参照も subprocess も無い)"})
+        findings.append({"line": 0, "control": "(whole file)", "kind": "no_subject",
+                         "why": "never calls the subject under test (no module reference and no subprocess)"})
     return {"path": str(path), "controls": calls, "findings": findings}
 
 
@@ -128,7 +132,7 @@ def audit(repo: pathlib.Path = REPO) -> dict:
     files = control_files(repo)
     if files is None:
         return {"measurable": False,
-                "why": "対照ファイルを列挙できない — 0 件と読まない"}
+                "why": "control files cannot be enumerated: an empty or unreadable population is never read as zero findings"}
     rows = [scan_file(p) for p in files]
     unmeasurable = [r for r in rows if r.get("unmeasurable")]
     bad = [{"path": str(pathlib.Path(r["path"]).relative_to(repo)), **f}
@@ -141,15 +145,15 @@ def audit(repo: pathlib.Path = REPO) -> dict:
 
 def load_exceptions() -> dict:
     if not EXCEPTIONS.exists():
-        return {"error": f"例外台帳が無い: {EXCEPTIONS}"}
+        return {"error": f"exceptions ledger missing: {EXCEPTIONS}"}
     try:
         return json.loads(EXCEPTIONS.read_text(encoding="utf-8"))
     except json.JSONDecodeError as e:
-        return {"error": f"例外台帳を読めない: {e}"}
+        return {"error": f"cannot read exceptions ledger: {e}"}
 
 
 def check_staged(repo: pathlib.Path = REPO) -> tuple:
-    """staged な対照ファイルに恒真が無いか。例外に載るものだけ見逃す。"""
+    """Check staged control files for tautological controls. Only files listed in the exceptions are overlooked."""
     exc = load_exceptions()
     if "error" in exc:
         return 2, exc["error"], []
@@ -159,9 +163,9 @@ def check_staged(repo: pathlib.Path = REPO) -> tuple:
                             "--name-only", "--diff-filter=ACMR"],
                            capture_output=True, text=True, timeout=60)
     except (OSError, subprocess.TimeoutExpired):
-        return 2, "staged を列挙できない — 『違反なし』と読まない", []
+        return 2, "cannot enumerate staged files: never read as no violation", []
     if r.returncode != 0:
-        return 2, "staged を列挙できない (git 非ゼロ)", []
+        return 2, "cannot enumerate staged files (git returned non-zero)", []
     staged = [l.strip() for l in r.stdout.splitlines() if l.strip()]
     targets = [s for s in staged
                if pathlib.Path(s).name.startswith("test_") and s.endswith(".py")]
@@ -174,18 +178,18 @@ def check_staged(repo: pathlib.Path = REPO) -> tuple:
             continue
         res = scan_file(p)
         if res.get("unmeasurable"):
-            return 2, f"対照を読めない: {rel} ({res['unmeasurable']})", [rel]
+            return 2, f"cannot read controls: {rel} ({res['unmeasurable']})", [rel]
         for f in res["findings"]:
             bad.append(f"{rel}:{f['line']} {f['kind']}")
     if bad:
-        return 1, (f"恒真の対照が {len(bad)} 件 — 何も測らない対照は "
-                   f"『対照つき』に見せるので有害"), bad
-    return 0, f"staged の対照 {len(targets)} 本に恒真なし", []
+        return 1, (f"{len(bad)} tautological control(s): a control that measures "
+                   f"nothing makes code look controlled, which is harmful"), bad
+    return 0, f"no tautological controls in {len(targets)} staged control file(s)", []
 
 
 def main(argv=None) -> int:
-    ap = argparse.ArgumentParser(description="恒真対照の検出 gate")
-    ap.add_argument("--audit", action="store_true", help="全数走査して一覧を出す")
+    ap = argparse.ArgumentParser(description="Gate that detects tautological controls")
+    ap.add_argument("--audit", action="store_true", help="scan everything and print the list")
     ap.add_argument("--write-exceptions", action="store_true")
     ap.add_argument("--repo", default=str(REPO))
     ap.add_argument("--json", action="store_true")
@@ -207,28 +211,28 @@ def main(argv=None) -> int:
             if prev_paths is not None:
                 added = sorted(now - prev_paths)
                 if added:
-                    print(f"例外に**新規**を追加できない (ratchet): {added[:3]}",
+                    print(f"cannot add **new** entries to the exceptions (ratchet): {added[:3]}",
                           file=sys.stderr)
                     return 1
             EXCEPTIONS.write_text(json.dumps({
-                "ts": rep["ts"], "rule": "**増やせない**。path 集合で比較する",
+                "ts": rep["ts"], "rule": "**Cannot be increased.** Compared as a path set.",
                 "count": len(now), "paths": sorted(now),
                 "generated_by": "scripts/tautological_control_gate.py --write-exceptions",
             }, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
-            print(f"exceptions -> {EXCEPTIONS} ({len(now)} ファイル)")
+            print(f"exceptions -> {EXCEPTIONS} ({len(now)} files)")
             return 0
         if a.json:
             print(json.dumps(rep, ensure_ascii=False, indent=2))
         else:
-            print(f"対照 {rep['controls']} 本 / ファイル {rep['files']} / "
-                  f"恒真 {len(rep['violations'])} 件 "
-                  f"({len(rep['violation_files'])} ファイル)")
+            print(f"controls {rep['controls']} / files {rep['files']} / "
+                  f"tautological {len(rep['violations'])} "
+                  f"({len(rep['violation_files'])} files)")
             for b in rep["violations"][:20]:
                 print(f"  {b['path']}:{b['line']} [{b['kind']}] {b['control']}")
         return 0
     rc, msg, items = check_staged(repo)
     tag = {0: "tautological-control OK", 1: "tautological-control BLOCK",
-           2: "tautological-control BLOCK (判定不能)"}[rc]
+           2: "tautological-control BLOCK (indeterminate)"}[rc]
     print(f"{tag}: {msg}", file=sys.stderr if rc else sys.stdout)
     for x in items[:20]:
         print(f"    {x}", file=sys.stderr)

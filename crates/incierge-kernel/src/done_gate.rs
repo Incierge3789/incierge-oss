@@ -1668,7 +1668,7 @@ pub fn use_site_reopen(path: Option<&Path>, condition_id: &str) -> Result<Option
     Ok(Some((s(check, "site"), oid.clone())))
 }
 
-pub const INTERNAL_EXIT: &str = "外部 UI 操作非該当（内部検証で充足）";
+pub const INTERNAL_EXIT: &str = "not applicable to external UI operation (satisfied by internal verification)";
 pub const INTERNAL_AWAITING_DOGFOOD: &str = "dogfood_internal_only_awaiting";
 /// the same for a use site (`use_site_internal_only_awaiting:<site>`, the site after the first ":" as every use-site word)
 pub const INTERNAL_AWAITING_USE_SITE: &str = "use_site_internal_only_awaiting";

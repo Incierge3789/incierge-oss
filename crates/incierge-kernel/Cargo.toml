@@ -4,7 +4,12 @@ version.workspace = true
 edition.workspace = true
 license.workspace = true
 authors.workspace = true
-description = "Incierge native Rust kernel: desired-state diff-compute, recurring-defect (Mahoraga) scan, capability state machine, identity, capacity ledger, dispatch ranking, Done gate, supervisor and message-bus protocol."
+homepage.workspace = true
+repository.workspace = true
+readme = "README.md"
+keywords = ["security", "sandbox", "isolation", "supervisor", "rollback"]
+categories = ["development-tools", "command-line-utilities"]
+description = "Incierge native Rust kernel: desired-state diff-compute, recurring-defect scan, capability state machine, identity, capacity ledger, dispatch ranking, Done gate, supervisor and message-bus protocol."
 
 [lib]
 name = "incierge_kernel"

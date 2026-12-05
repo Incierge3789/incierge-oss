@@ -211,7 +211,7 @@ pub fn parse_model_catalog(text: &str) -> Result<Vec<CatalogBucket>, String> {
         return Err(format!("model catalog schema {:?} is not {MODEL_CATALOG_SCHEMA}", doc.schema));
     }
     if doc.buckets.is_empty() {
-        return Err("model catalog names no bucket (走査不能 is not 0 件)".to_string());
+        return Err("model catalog names no bucket (unmeasurable; zero results are never read as success)".to_string());
     }
     let mut seen = BTreeSet::new();
     for row in &doc.buckets {
@@ -1958,7 +1958,7 @@ mod host_capacity_tests {
     fn the_buckets_are_the_embedded_catalogs_rows() {
         let rows = parse_model_catalog(MODEL_CATALOG_JSON).expect("the embedded catalog parses");
         let ledger = CapacityLedger::canonical_terrain(0);
-        assert!(rows.len() >= 10, "走査不能 is not 0 件: {} rows", rows.len());
+        assert!(rows.len() >= 10, "unmeasurable is not zero results: {} rows", rows.len());
         assert_eq!(ledger.tier_buckets.len(), rows.len());
         for r in &rows {
             let b = &ledger.tier_buckets[&r.bucket];

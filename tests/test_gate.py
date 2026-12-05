@@ -15,7 +15,7 @@ from incierge.gate.selfcheck import check_empty_judgement, check_precommit, chec
 
 class TestGateSelfcheck(unittest.TestCase):
     def test_empty_judgement_positive_control(self):
-        """陽性対照: 規約語彙を持つ正しいコードが conforms と判定されることを検証。"""
+        """Positive control: correct code that carries the convention vocabulary is judged conforms."""
         with tempfile.TemporaryDirectory() as td:
             f = pathlib.Path(td) / "conforming.py"
             f.write_text(
@@ -28,7 +28,7 @@ class TestGateSelfcheck(unittest.TestCase):
             self.assertEqual(res["verdict"], "conforms")
 
     def test_empty_judgement_negative_control(self):
-        """陰性対照: 母集団を組むのに語彙が無いコードが violates と判定されることを検証。"""
+        """Negative control: code that builds a population without the vocabulary is judged violates."""
         with tempfile.TemporaryDirectory() as td:
             f = pathlib.Path(td) / "violating.py"
             f.write_text(
@@ -40,13 +40,13 @@ class TestGateSelfcheck(unittest.TestCase):
             self.assertEqual(res["verdict"], "violates")
 
     def test_tautological_negative_control(self):
-        """陰性対照: 恒真アサーション (assert True) が検出されることを検証。"""
+        """Negative control: a tautological assertion (assert True) is detected."""
         with tempfile.TemporaryDirectory() as td:
             f = pathlib.Path(td) / "taut.py"
             f.write_text("assert True\n", encoding="utf-8")
             findings = check_tautological(f)
             self.assertGreater(len(findings), 0)
-            self.assertIn("恒真", findings[0]["why"])
+            self.assertIn("tautological", findings[0]["why"])
 
 
 if __name__ == "__main__":

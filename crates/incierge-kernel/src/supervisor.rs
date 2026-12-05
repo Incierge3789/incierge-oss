@@ -738,7 +738,7 @@ pub fn evaluate_shadow_agreement(
     if samples.is_empty() {
         return Err(ActionableRefusal::new(
             RefusalCode::ScopeViolation,
-            "判定不能 (0 件と読まない): shadow samples list is empty",
+            "indeterminate (an empty input is never read as a pass): shadow samples list is empty",
             "Provide at least 1 ShadowSample when evaluating shadow mode agreement.",
         ));
     }
@@ -1223,7 +1223,7 @@ pub fn classify_all_hooks(hooks_root: &Path) -> Result<HookClassificationReport,
         return Err(ActionableRefusal::new(
             RefusalCode::ScopeViolation,
             format!(
-                "走査不能 (0 件と読まない): hooks_root does not exist or is not a directory: {}",
+                "unmeasurable (zero results are never read as success): hooks_root does not exist or is not a directory: {}",
                 hooks_root.display()
             ),
             "Provide a valid hooks directory (e.g. ops/meta/claude-hooks).",
@@ -1234,7 +1234,7 @@ pub fn classify_all_hooks(hooks_root: &Path) -> Result<HookClassificationReport,
         ActionableRefusal::new(
             RefusalCode::ScopeViolation,
             format!(
-                "走査不能 (0 件と読まない): failed to read hooks_root '{}': {}",
+                "unmeasurable (zero results are never read as success): failed to read hooks_root '{}': {}",
                 hooks_root.display(),
                 e
             ),
@@ -1270,7 +1270,7 @@ pub fn classify_all_hooks(hooks_root: &Path) -> Result<HookClassificationReport,
         return Err(ActionableRefusal::new(
             RefusalCode::ScopeViolation,
             format!(
-                "判定不能 (0 件と読まない): 0 hook scripts (.sh/.py) found in {}",
+                "indeterminate (an empty input is never read as a pass): 0 hook scripts (.sh/.py) found in {}",
                 hooks_root.display()
             ),
             "Ensure hooks_root contains the hook scripts to audit.",
@@ -1337,7 +1337,7 @@ pub fn evaluate_hook_replay(
     if tasks.is_empty() {
         return Err(ActionableRefusal::new(
             RefusalCode::ScopeViolation,
-            "判定不能 (0 件と読まない): replay task list is empty",
+            "indeterminate (an empty input is never read as a pass): replay task list is empty",
             "Provide at least 1 ReplayTaskCase to evaluate_hook_replay.",
         ));
     }

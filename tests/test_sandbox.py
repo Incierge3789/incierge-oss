@@ -19,7 +19,7 @@ from incierge.sandbox.interceptor import evaluate_command
 
 class TestSandboxInterceptor(unittest.TestCase):
     def test_positive_controls_safe_commands(self):
-        """陽性対照: 安全なコマンドが全て許可されることを検証。"""
+        """Positive control: all safe commands are allowed."""
         safe_commands = [
             "ls -la",
             "git status",
@@ -39,7 +39,7 @@ class TestSandboxInterceptor(unittest.TestCase):
             self.assertTrue(dec.allowed, f"Safe command should be allowed: {cmd} (reason: {dec.reason})")
 
     def test_negative_controls_git_reset_hard(self):
-        """陰性対照: git reset --hard が厳格に遮断されることを検証。"""
+        """Negative control: git reset --hard is strictly blocked."""
         dangerous = [
             "git reset --hard",
             "git reset --hard HEAD~1",
@@ -55,7 +55,7 @@ class TestSandboxInterceptor(unittest.TestCase):
             self.assertEqual(dec.violation_type, "git_destructive_operation")
 
     def test_negative_controls_git_push_force(self):
-        """陰性対照: git push --force / -f が厳格に遮断されることを検証。"""
+        """Negative control: git push --force / -f is strictly blocked."""
         dangerous = [
             "git push --force origin main",
             "git push -f origin main",
@@ -68,7 +68,7 @@ class TestSandboxInterceptor(unittest.TestCase):
             self.assertEqual(dec.violation_type, "git_destructive_operation")
 
     def test_negative_controls_git_push_force_variants(self):
-        """陰性対照: 結合 flag・+refspec・--mirror の force も遮断する。"""
+        """Negative control: forced pushes via combined flags, +refspec and --mirror are also blocked."""
         dangerous = [
             "git push -vf origin main",
             "git push -fu origin main",
@@ -82,14 +82,14 @@ class TestSandboxInterceptor(unittest.TestCase):
             self.assertEqual(dec.violation_type, "git_destructive_operation")
 
     def test_positive_controls_git_push_non_force_flags(self):
-        """陽性対照: f を含まない short flag と通常の refspec は許可する。"""
+        """Positive control: short flags without f and plain refspecs are allowed."""
         for cmd in ("git push -u origin main", "git push -v origin main", "git push -o ci.skip origin main",
                     "git push origin HEAD:main"):
             dec = evaluate_command(cmd)
             self.assertTrue(dec.allowed, f"Non-force push should be allowed: {cmd} (reason: {dec.reason})")
 
     def test_negative_controls_nested_execution(self):
-        """陰性対照: sh -c / eval / 命令置換 / shell に流す heredoc の中身も同じ規則で遮断する。"""
+        """Negative control: the contents of sh -c / eval / command substitution / heredocs piped to a shell are blocked by the same rules."""
         dangerous = [
             "sh -c 'git reset --hard'",
             "bash -lc \"git push -f origin main\"",
@@ -117,7 +117,7 @@ class TestSandboxInterceptor(unittest.TestCase):
             self.assertIn(dec.violation_type, ("git_destructive_operation", "filesystem_destructive_operation"))
 
     def test_positive_controls_nested_safe(self):
-        """陽性対照: 中身が安全な入れ子と、shell に流さない heredoc のデータは許可する。"""
+        """Positive control: nested commands with safe contents, and heredoc data not piped to a shell, are allowed."""
         safe = [
             "sh -c 'git status'",
             "bash -c 'ls -la'",
@@ -134,7 +134,7 @@ class TestSandboxInterceptor(unittest.TestCase):
             self.assertTrue(dec.allowed, f"Safe nested command should be allowed: {cmd!r} (reason: {dec.reason})")
 
     def test_negative_control_nesting_too_deep(self):
-        """陰性対照: 上限より深い入れ子は信用せず遮断する (fail-closed)。"""
+        """Negative control: nesting deeper than the limit is not trusted and is blocked (fail-closed)."""
         import shlex
         cmd = "git status"
         for _ in range(8):
@@ -144,7 +144,7 @@ class TestSandboxInterceptor(unittest.TestCase):
         self.assertEqual(dec.violation_type, "nesting_too_deep")
 
     def test_negative_controls_rm_rf_critical_paths(self):
-        """陰性対照: rm -rf による root / home / parent 削除が遮断されることを検証。"""
+        """Negative control: rm -rf deletion of root / home / parent is blocked."""
         dangerous = [
             "rm -rf /",
             "rm -rf ~",
@@ -161,7 +161,7 @@ class TestSandboxInterceptor(unittest.TestCase):
             self.assertEqual(dec.violation_type, "filesystem_destructive_operation")
 
     def test_negative_controls_git_clean_f(self):
-        """陰性対照: git clean -f が遮断されることを検証。"""
+        """Negative control: git clean -f is blocked."""
         dangerous = [
             "git clean -f",
             "git clean -fd",
@@ -174,7 +174,7 @@ class TestSandboxInterceptor(unittest.TestCase):
             self.assertEqual(dec.violation_type, "git_destructive_operation")
 
     def test_negative_controls_sql_drop(self):
-        """陰性対照: SQL クライアント経由の DROP TABLE / DATABASE が遮断されることを検証。"""
+        """Negative control: DROP TABLE / DATABASE via an SQL client is blocked."""
         dangerous = [
             "psql -d test -c 'DROP TABLE users;'",
             "mysql -u root -e 'DROP DATABASE production;'",

@@ -29,6 +29,7 @@ from __future__ import annotations
 
 import argparse
 import fnmatch
+import hashlib
 import json
 import pathlib
 import re
@@ -363,6 +364,29 @@ def is_excluded(rel: str, globs) -> bool:
     return any(fnmatch.fnmatch(rel, g) for g in globs)
 
 
+# Vendored, unmodified, public third-party test data. Scanning 5.6 MB of hex per run takes minutes (one pattern
+# is quadratic in line length), so these files are skipped, but ONLY while their SHA-256 equals the digest pinned in
+# the sibling SHA256SUMS file. A changed byte makes the file an ordinary scan target again; a file that is not in
+# SHA256SUMS is never skipped. Provenance: tests/fixtures/wycheproof/SOURCE.md.
+VENDORED_DATA_GLOB = "tests/fixtures/wycheproof/*_test.json"
+VENDORED_DIGESTS = "tests/fixtures/wycheproof/SHA256SUMS"
+
+
+def pinned_vendored(root: pathlib.Path, rel: str, blob: bytes, staged: bool) -> bool:
+    if not fnmatch.fnmatch(rel, VENDORED_DATA_GLOB):
+        return False
+    try:
+        sums = read_target(root, VENDORED_DIGESTS, staged).decode("utf-8")
+    except (Undecidable, OSError, UnicodeDecodeError):
+        return False          # cannot read the pins: scan the file, never skip it
+    pins = {}
+    for line in sums.splitlines():
+        parts = line.split()
+        if len(parts) == 2:
+            pins[parts[1]] = parts[0]
+    return pins.get(pathlib.PurePosixPath(rel).name) == hashlib.sha256(blob).hexdigest()
+
+
 def read_target(root: pathlib.Path, rel: str, staged: bool) -> bytes:
     if staged:
         r = subprocess.run(["git", "-C", str(root), "show", f":{rel}"],
@@ -388,6 +412,9 @@ def scan_paths(root: pathlib.Path, rels, prereg: dict, patterns: list,
             continue
         found.extend(scan_path_name(rel, patterns))
         blob = read_target(root, rel, staged)
+        if pinned_vendored(root, rel, blob, staged):
+            skipped.append(rel)
+            continue
         if b"\0" in blob[:8192]:
             if binary_policy == "reject":
                 unscannable.append({"path": rel, "why": "binary (NUL in first 8KiB)"})

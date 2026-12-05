@@ -230,6 +230,34 @@ check("D2 **negative control**: the probes are present in the table itself",
       all(escaped(pr) in raw for pr in probes) and len(probes) >= 2,
       f"{len(probes)} probes, missing={[pr for pr in probes if escaped(pr) not in raw]}")
 
+print("== vendored public test data is skipped only while its pinned digest matches ==")
+import hashlib  # noqa: E402
+
+with tempfile.TemporaryDirectory() as td:
+    root = pathlib.Path(td)
+    vd = root / "tests/fixtures/wycheproof"
+    vd.mkdir(parents=True)
+    payload = ('{"x": "' + base + '"}\n').encode()           # content that the scan WOULD flag
+    (vd / "ed25519_test.json").write_bytes(payload)
+    (vd / "other_test.json").write_bytes(payload)             # same bytes, but never pinned
+    (vd / "SHA256SUMS").write_text(hashlib.sha256(payload).hexdigest() + "  ed25519_test.json\n")
+    rels = ["tests/fixtures/wycheproof/ed25519_test.json", "tests/fixtures/wycheproof/other_test.json"]
+
+    r = S.scan_paths(root, rels, prereg, PATTERNS)
+    check("V1 a pinned vendored file is skipped", rels[0] in r["skipped_by_pattern_table"], str(r["skipped_by_pattern_table"]))
+    check("V2 **negative**: an unpinned file in the same directory is still scanned and flagged",
+          rels[1] in r["scanned"] and any(h["path"] == rels[1] for h in r["hits"]), json.dumps(r["hits"][:2]))
+    (vd / "ed25519_test.json").write_bytes(payload + b" ")    # one byte changed
+    r = S.scan_paths(root, rels[:1], prereg, PATTERNS)
+    check("V3 **negative**: a pinned file whose bytes changed is scanned again and flagged",
+          rels[0] in r["scanned"] and len(r["hits"]) > 0, json.dumps(r["skipped_by_pattern_table"]))
+    (vd / "SHA256SUMS").unlink()
+    r = S.scan_paths(root, rels[:1], prereg, PATTERNS)
+    check("V4 **negative**: unreadable pins mean scan, never skip", rels[0] in r["scanned"], str(r["skipped_by_pattern_table"]))
+
+real = S.scan_paths(REPO, ["tests/fixtures/wycheproof/ed25519_test.json"], prereg, PATTERNS)
+check("V5 the real vendored vectors are pinned and skipped", real["skipped_by_pattern_table"] != [], str(real["scanned"]))
+
 print("== the scan covers the population it claims to ==")
 # There is no skip branch here. Cross-review (agy, P1) found the earlier version
 # printing SKIP and exiting 0 when .git was absent — from a release tarball, the

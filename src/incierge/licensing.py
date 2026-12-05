@@ -146,6 +146,14 @@ def _h512_int(*parts: bytes) -> int:
     return int.from_bytes(hashlib.sha512(b"".join(parts)).digest(), "little")
 
 
+def _public_key_acceptable(a_pt) -> bool:
+    """Strict public-key policy: A must be a non-identity point of the prime-order subgroup (L*A == identity). That rejects the identity,
+    every small-order (torsion) point and every mixed-order point. RFC 8032 section 5.1.7 does not require it, but with
+    such a key the cofactorless equation can be satisfied without the private key (Wycheproof flags SmallOrderPublicKey /
+    MixedOrderPublicKey as `acceptable`); a license verifier fails closed on them."""
+    return (not _eq(a_pt, _IDENT)) and _eq(_mul(_L, a_pt), _IDENT)
+
+
 def ed25519_verify_pure(public_key: bytes, message: bytes, signature: bytes) -> bool:
     """RFC 8032 section 5.1.7 verification (cofactorless). False for any malformed input; never raises."""
     if len(public_key) != 32 or len(signature) != 64:
@@ -155,13 +163,18 @@ def ed25519_verify_pure(public_key: bytes, message: bytes, signature: bytes) -> 
     s = int.from_bytes(signature[32:], "little")
     if a_pt is None or r_pt is None or s >= _L:       # non-canonical S (malleability) is rejected
         return False
+    if not _public_key_acceptable(a_pt):               # small-order / mixed-order public key
+        return False
     k = _h512_int(signature[:32], public_key, message) % _L
     return _eq(_mul(s, _B), _add(r_pt, _mul(k, a_pt)))
 
 
 def _canonical_inputs(public_key: bytes, signature: bytes) -> bool:
-    return (len(public_key) == 32 and len(signature) == 64 and _decompress(public_key) is not None
-            and _decompress(signature[:32]) is not None and int.from_bytes(signature[32:], "little") < _L)
+    if not (len(public_key) == 32 and len(signature) == 64):
+        return False
+    a_pt = _decompress(public_key)
+    return (a_pt is not None and _decompress(signature[:32]) is not None
+            and int.from_bytes(signature[32:], "little") < _L and _public_key_acceptable(a_pt))
 
 
 def ed25519_verify(public_key: bytes, message: bytes, signature: bytes) -> bool:

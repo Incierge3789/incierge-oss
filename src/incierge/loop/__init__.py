@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""incierge.loop — Agentic-Native 1-Flow Loop, Slice Dispatch Token & Mahoraga Immune Engine."""
+"""incierge.loop — Agentic-Native 1-Flow Loop, Slice Dispatch Token & Recurring-Defect Engine."""
 from incierge.loop.engine import (
     ConditionResult,
     DiffComputeReport,

@@ -6,6 +6,43 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Until 1
 a minor version may contain breaking changes; they are listed under **Changed** or
 **Removed** with the migration step.
 
+## [Unreleased] - candidate for 0.4.1 / 0.5.0
+
+Conformance evidence for the signature primitives, a side-by-side isolation comparison, English-only public text and
+packaging metadata. One verifier change (strict public-key policy) found by the Wycheproof run.
+
+### Security
+- `incierge.licensing.ed25519_verify` / `ed25519_verify_pure` now reject a public key that is the identity, a
+  small-order point or a mixed-order point (anything outside the prime-order subgroup). Project Wycheproof lists these
+  keys as `acceptable` because RFC 8032 section 5.1.7 does not forbid them, but with the identity key a signature can be
+  forged for any message without the private key. The repository's policy is strict, so they fail closed. Keys produced by
+  a normal key generation are in the prime-order subgroup and are unaffected; every RFC 8032, hybrid and license test
+  vector still verifies. The hybrid verifier inherits the change (its Ed25519 component goes through the same function).
+
+### Added
+- Project Wycheproof vectors (`ed25519_test.json`, `mldsa_44|65|87_verify_test.json`, Apache-2.0, pinned to an upstream
+  commit and SHA-256, provenance in `tests/fixtures/wycheproof/SOURCE.md`) and `tests/test_wycheproof.py`: every vector
+  runs through every verify path. `valid` must verify, `invalid` and `acceptable` must be rejected (strict policy), a
+  vector the verifier cannot consume is counted as unsupported and never as passed. Result: 0 false accepts, 0 false
+  rejects over 841 vectors (see `docs/pqc_hybrid_signatures.md`).
+- `python -m incierge.bench_isolation --compare`: the same workload under a plain subprocess, incierge isolation and
+  `docker run --network=none`, with p50 / p95 and which of the five escape attempts were blocked. A column that cannot be
+  measured (no docker, daemon down, no local image with python3, or a docker VM that cannot see the host directories of the world, which is then moved under the home dir or set with --workdir; nothing is ever pulled) reports `unmeasurable` with the
+  reason, never 0. See `docs/isolation_benchmark.md`.
+- `incierge loop defect-scan`: plain-English name of `incierge loop mahoraga-scan` (same behaviour; the old name keeps working).
+- `.pre-commit-hooks.yaml`: hooks `incierge-gate` and `incierge-doctor` for the pre-commit framework.
+- `crates/incierge-kernel`: `homepage`, `repository`, `readme`, `keywords`, `categories` and a bundled `LICENSE`;
+  `cargo package` succeeds (20 files).
+
+### Changed
+- All user-facing text outside `docs/ja/` is English: the Rust kernel's output and error strings, the Python gate and
+  CLI reason strings, comments and docstrings, and the README tagline. Rule dictionaries that match Japanese input
+  (guard patterns, risk keywords, the intervention classifier) are unchanged. Identifiers such as `mahoraga-scan`,
+  `--mahoraga-queue`, `mahoraga_route_queue.jsonl` and `MahoragaScanReport` are unchanged for compatibility.
+- `scripts/scan_forensic.py` skips the vendored Wycheproof vectors only while their SHA-256 equals the pin in
+  `tests/fixtures/wycheproof/SHA256SUMS` (a changed byte, or a file with no pin, is scanned as before).
+- The placeholder author e-mail was removed from `pyproject.toml` and `Cargo.toml`.
+
 ## [0.4.0] - 2026-12-05
 
 Adds a post-quantum hybrid signature verification primitive and OS-level isolation for `quarantine check`, each with

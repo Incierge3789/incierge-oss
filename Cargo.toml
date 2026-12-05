@@ -6,4 +6,6 @@ resolver = "2"
 version = "0.4.0"
 edition = "2021"
 license = "Apache-2.0"
-authors = ["Incierge Open Source Authors <dev@example.com>"]
+authors = ["Incierge Open Source Authors"]
+homepage = "https://incierge.jp"
+repository = "https://github.com/Incierge3789/incierge-oss"

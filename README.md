@@ -2,8 +2,6 @@
 
 **Lightweight Process/Worktree Isolation, Deterministic Patch Quarantine, Model-Free Auto-Rollback, and Offline Cryptographic Verification Primitives (OS / Runtime Security Toolkit)**
 
-*Reverse cursed technique (反転術式) for your repo: break it on purpose, in a sandbox, before it breaks you.*
-
 [![PyPI](https://img.shields.io/pypi/v/incierge.svg)](https://pypi.org/project/incierge/)
 [![License](https://img.shields.io/badge/License-Apache_2.0-blue.svg)](LICENSE)
 [![Python](https://img.shields.io/badge/python-3.9+-brightgreen.svg)](pyproject.toml)
@@ -73,7 +71,7 @@ Machine-checked rules for autonomous software development workflows (`ask_human=
 - **Cross-Review 3-Round Contract (`incierge review`)**: An admission check, not a launcher: given a ledger of earlier review launches it decides whether another is allowed under 3-bucket budgets (`plan_review`, `review`, `other`), a minimum timeout, and Round 3 pair catch-up. Handshake and timeout failures are recognised by substring match and do not consume a round.
 - **Runtime Hook Chain (`incierge install-hooks`)**: Writes hook scripts under `.incierge/hooks/` and wires them into **Claude Code** (SessionStart, PreToolUse on `Bash|Write|Edit`, Stop) and **Cursor** (`beforeShellExecution` and `stop` only; file edits made through Cursor's edit tools are not seen by the hook). **Codex** and **Antigravity** get Guard MCP config only, no hooks. Existing client config files are merged, not replaced. The generated files contain the absolute paths of the Python interpreter and repository on the machine that ran the command. The hook dispatcher (`strip_venv_env`, tool-name mapping across runners) treats a failing `PreToolUse` hook as a block.
 - **Guard tools (`incierge guard-mcp`)**: A hash-chained `docs/decision_log.jsonl`, a protected-path check that requires a prior logged decision before editing files such as `policy/*` or `LICENSE`, and a pattern-based check for needless confirmation questions, exposed through a local stdio IPC adapter (JSON-RPC 2.0, MCP-compatible). The log is tamper-evident, not tamper-proof: the same server lets an agent record its own approval, so it is a tripwire and an audit trail, not an authority.
-- **Desired-State Loop & Mahoraga Defect Scan (`incierge loop` / `crates/incierge-kernel`)**: `diff-compute` runs each condition's probe command, HMAC-signed `scout` (read-only) / `build` slice tokens, recurring-defect promotion from an observations ledger, and `verify-class` (a detector must fail on the injected defect and pass on a clean state). `post_merge_gate` (run a check, `git revert` HEAD on failure) is a library function, not a CLI command. The optional Rust kernel implements `diff-compute` and `mahoraga-scan` only; everything else, including token signing, is Python. Without a built kernel the Python engine is used.
+- **Desired-State Loop & Recurring-Defect Scan (`incierge loop` / `crates/incierge-kernel`)**: `diff-compute` runs each condition's probe command, HMAC-signed `scout` (read-only) / `build` slice tokens, recurring-defect promotion from an observations ledger, and `verify-class` (a detector must fail on the injected defect and pass on a clean state). `post_merge_gate` (run a check, `git revert` HEAD on failure) is a library function, not a CLI command. The optional Rust kernel implements `diff-compute` and `mahoraga-scan` only; everything else, including token signing, is Python. Without a built kernel the Python engine is used.
 - **Command Sandbox (Blocking Conditions 1-5)**: The sandbox evaluates five command classes by lexical command matching (see the limits below): `git reset --hard`, force pushes, catastrophic `rm -rf`, `DROP TABLE` / `DROP DATABASE` through SQL clients, and `git clean -f`. Conditions 6 and 7 of the doctrine are enforced by separate repo scripts, not by the sandbox (see below).
 - **Universal Model Adapters & Git Lock Broker**: Direct stdlib HTTP inference (`Claude`, `OpenAI`, `Gemini`, local `MLX`/`llama.cpp`) and PID-verified `.git/index.lock` arbitration.
 
@@ -264,7 +262,7 @@ make check
 | `src/incierge/review/` | Cross-Review admission check: 3-bucket budget, timeout floor, and 3-round cap |
 | `src/incierge/harness/` | Runtime hook chain dispatcher, hook runner, and 4-client hook/MCP installer |
 | `src/incierge/guard/` | 7 guard tools behind a stdio JSON-RPC 2.0 adapter, and the hash-chained `decision_log.jsonl` log |
-| `src/incierge/loop/` | Desired-state loop (`diff`, `authorize`, `dispatch`, `mahoraga-scan`, `verify-class`; `post_merge_gate` as a library function) |
+| `src/incierge/loop/` | Desired-state loop (`diff`, `authorize`, `dispatch`, `mahoraga-scan` (alias `defect-scan`), `verify-class`; `post_merge_gate` as a library function) |
 | `crates/incierge-kernel/` + `src/incierge/kernel/` | Optional native Rust kernel workspace (crates: serde, serde_json, sha2, hmac, hex) with a Python stdlib fallback |
 | `src/incierge/sandbox/` | Command sandbox engine, wrapper peeling tokenizer, and interceptor for Blocking Conditions 1-5 |
 | `src/incierge/adapter/` | Universal LLM execution adapters (Claude, OpenAI, Gemini, local OpenAI-compatible) |

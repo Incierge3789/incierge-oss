@@ -16,7 +16,7 @@ from incierge.broker.lock import GitLockBroker, LockTimeoutError
 
 class TestGitLockBroker(unittest.TestCase):
     def test_acquire_and_release(self):
-        """ロックの取得と解放が正常に行われることを検証。"""
+        """Verify that a lock is acquired and released correctly."""
         with tempfile.TemporaryDirectory() as td:
             repo = pathlib.Path(td)
             (repo / ".git").mkdir()
@@ -25,21 +25,21 @@ class TestGitLockBroker(unittest.TestCase):
             status_before = broker.check_lock()
             self.assertFalse(status_before["locked"])
 
-            # 取得
+            # Acquire
             acquired = broker.acquire()
             self.assertTrue(acquired)
             status_during = broker.check_lock()
             self.assertTrue(status_during["locked"])
             self.assertEqual(status_during["holder_pid"], os.getpid())
 
-            # 解放
+            # Release
             released = broker.release()
             self.assertTrue(released)
             status_after = broker.check_lock()
             self.assertFalse(status_after["locked"])
 
     def test_context_manager(self):
-        """with 構文によるロック取得と自動解放を検証。"""
+        """Verify lock acquisition and automatic release via the with statement."""
         with tempfile.TemporaryDirectory() as td:
             repo = pathlib.Path(td)
             (repo / ".git").mkdir()
@@ -51,14 +51,14 @@ class TestGitLockBroker(unittest.TestCase):
             self.assertFalse(broker.check_lock()["locked"])
 
     def test_stale_lock_recovery_negative_control(self):
-        """陰性対照: 死んだプロセスの古いロックが正しく検知・復旧されることを検証。"""
+        """Negative control: verify that a stale lock held by a dead process is detected and recovered."""
         with tempfile.TemporaryDirectory() as td:
             repo = pathlib.Path(td)
             gitdir = repo / ".git"
             gitdir.mkdir()
             lock_file = gitdir / "index.lock"
 
-            # 存在しない PID (999999) で古いタイムスタンプのロックファイルを作成
+            # Create a lock file with an old timestamp and a nonexistent PID (999999)
             lock_file.write_text("999999\n", encoding="utf-8")
             old_time = 1000000000.0
             os.utime(lock_file, (old_time, old_time))
@@ -66,22 +66,22 @@ class TestGitLockBroker(unittest.TestCase):
             broker = GitLockBroker(repo_path=repo, lock_timeout=2.0, stale_threshold=5.0)
             status = broker.check_lock()
             self.assertTrue(status["locked"])
-            self.assertTrue(status["is_stale"], "死んだプロセスの古いロックは stale と判定されるべき")
+            self.assertTrue(status["is_stale"], "a stale lock held by a dead process must be reported as stale")
 
-            # 取得時に stale lock が自動復旧されることを検証
+            # Verify that the stale lock is recovered automatically on acquire
             acquired = broker.acquire()
             self.assertTrue(acquired)
             broker.release()
 
 
     def test_live_holder_is_never_stale_negative_control(self):
-        """陰性対照: 生きている holder の lock は、閾値より古くても stale にせず奪わない (相互排除を守る)。"""
+        """Negative control: a lock held by a live holder is never treated as stale or taken over, even if older than the threshold (mutual exclusion is preserved)."""
         with tempfile.TemporaryDirectory() as td:
             repo = pathlib.Path(td)
             gitdir = repo / ".git"
             gitdir.mkdir()
             lock_file = gitdir / "index.lock"
-            lock_file.write_text(f"{os.getpid()}\n", encoding="utf-8")  # この test process = 生存
+            lock_file.write_text(f"{os.getpid()}\n", encoding="utf-8")  # this test process is alive
             os.utime(lock_file, (1000000000.0, 1000000000.0))
             broker = GitLockBroker(repo_path=repo, lock_timeout=0.2, stale_threshold=5.0)
             status = broker.check_lock()

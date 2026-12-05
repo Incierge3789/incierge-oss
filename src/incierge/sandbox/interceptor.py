@@ -536,7 +536,7 @@ def evaluate_command(command: str, cwd: Optional[str] = None, _depth: int = 0) -
         return SandboxDecision(allowed=True, reason=f"Allowed with shlex parse warning: {e}")
 
     if not cmds:
-        return SandboxDecision(allowed=True, reason="No executable tokens (走査結果 0 件)", command_head="")
+        return SandboxDecision(allowed=True, reason="No executable tokens (scan found nothing to execute)", command_head="")
 
     for c in cmds:
         peeled = _peel_wrappers(c)
@@ -589,6 +589,6 @@ def evaluate_command(command: str, cwd: Optional[str] = None, _depth: int = 0) -
 
     return SandboxDecision(
         allowed=True,
-        reason="Command passed semantic sandbox verification (0 件と読まない・検証完了)",
+        reason="Command passed semantic sandbox verification",
         command_head=cmds[0][0] if cmds and cmds[0] else "",
     )

@@ -114,7 +114,7 @@ class TestKnownAnswers(unittest.TestCase):
     def test_nist_acvp_sigver_cases(self):
         fx = load_fixture("nist_acvp_mldsa_sigver_fips204.json")
         cases = fx["cases"]
-        self.assertTrue(cases, "走査不能: fixture に case が無い — 0 件と読まない")
+        self.assertTrue(cases, "unmeasurable: the fixture has no cases; an empty population is never read as zero findings")
         self.assertEqual(len(fx["source_sha256"]), 64)
         seen = {"pass": 0, "fail": 0}
         fail_reasons = set()
@@ -147,7 +147,7 @@ class TestKnownAnswers(unittest.TestCase):
 
     def test_rfc8032_ed25519_vectors(self):
         vecs = load_fixture("rfc8032_ed25519_vectors.json")["vectors"]
-        self.assertTrue(vecs, "走査不能: ベクタが無い — 0 件と読まない")
+        self.assertTrue(vecs, "unmeasurable: no vectors; an empty population is never read as zero findings")
         for v in vecs:
             pk, m, sig = bytes.fromhex(v["pk"]), bytes.fromhex(v["message"]), bytes.fromhex(v["signature"])
             self.assertTrue(lic.ed25519_verify(pk, m, sig), v["name"])

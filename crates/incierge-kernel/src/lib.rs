@@ -1268,7 +1268,7 @@ pub mod native_loop {
         let fail = |e: String| {
             ActionableRefusal::new(
                 RefusalCode::ScopeViolation,
-                format!("Cannot read Mahoraga queue: {}", e),
+                format!("Cannot read recurring-defect queue: {}", e),
                 "Repair the queue before scanning or dispatching.".to_string(),
             )
         };
@@ -1350,7 +1350,7 @@ pub mod native_loop {
         let scan_error = |detail: String| {
             ActionableRefusal::new(
                 RefusalCode::ScopeViolation,
-                format!("走査不能 (0 件と読まない): {}", detail),
+                format!("unmeasurable (zero results are never read as success): {}", detail),
                 "Provide complete readable JSONL logs and queue.".to_string(),
             )
         };
@@ -2758,7 +2758,7 @@ pub mod native_loop {
                 }
             }
 
-            // Engine 5b: Mahoraga defect_class / reason_code -> docs/ledger_segments/failure/*.jsonl
+            // Engine 5b: recurring defect_class / reason_code -> docs/ledger_segments/failure/*.jsonl
             if wf.is_empty() {
                 let mut tags = Vec::new();
                 if let Some(dc) = defect_class {
@@ -3025,7 +3025,7 @@ pub mod native_loop {
         Ok(json!({
             "ok": true,
             "project": project,
-            "retired": "D-0001 / #344 追記 5: GitHub issues are mirrors of conditions (one per condition); nothing is imported into tasks.jsonl and no task is closed by issue state",
+            "retired": "D-0001 / #344 addendum 5: GitHub issues are mirrors of conditions (one per condition); nothing is imported into tasks.jsonl and no task is closed by issue state",
             "closed_stale_tasks": [],
             "imported_issues": [],
         }))
@@ -3589,7 +3589,7 @@ pub mod native_loop {
             return Err(ActionableRefusal::new(
                 RefusalCode::ScopeViolation,
                 format!(
-                    "走査不能 (0 件と読まない): diff-compute found no outcome contract ({}), conditions ledger ({}), or mahoraga queue ({})",
+                    "unmeasurable (zero results are never read as success): diff-compute found no outcome contract ({}), conditions ledger ({}), or recurring-defect queue ({})",
                     c_path.display(),
                     ledger_path.display(),
                     q_path.display()
@@ -4162,7 +4162,7 @@ pub mod native_loop {
             });
         }
 
-        // 4. promoted Mahoraga queue items (Immune Engine): self-side repairs, same gate
+        // 4. promoted recurring-defect queue items (self-repair lane): self-side repairs, same gate
         let mut mahoraga_seen = 0usize;
         for (_, (idx, v)) in read_mahoraga_queue(q_path)? {
             mahoraga_seen += 1;
@@ -4184,7 +4184,7 @@ pub mod native_loop {
             let write_files: Vec<String> = str_list(v.get("write_files").or_else(|| v.get("files")));
             let raw_verify_cmd: Vec<String> = str_list(v.get("verify_cmd"));
             let scout_attempts = v.get("scout_attempts").and_then(|x| x.as_u64()).unwrap_or(0);
-            let title = format!("Mahoraga Immune Countermeasure for {}:{} (count={})", d_class, r_code, count);
+            let title = format!("Recurring-defect countermeasure for {}:{} (count={})", d_class, r_code, count);
             let maho_blob = format!("{} {} {} {}", item_id, d_class, r_code, title);
             let (write_files, verify_cmd) = resolver.resolve_files_and_verify_cmd(
                 &write_files,
@@ -4225,7 +4225,7 @@ pub mod native_loop {
         if results.is_empty() && mahoraga_seen == 0 {
             return Err(ActionableRefusal::new(
                 RefusalCode::ScopeViolation,
-                "走査不能 (0 件と読まない): diff-compute evaluated 0 conditions and 0 mahoraga items".to_string(),
+                "unmeasurable (zero results are never read as success): diff-compute evaluated 0 conditions and 0 recurring-defect items".to_string(),
                 "Write at least one condition (contract predicate / criteria / docs/outcome_contracts/conditions.jsonl).".to_string(),
             ));
         }
@@ -4316,7 +4316,7 @@ mod oss_tests {
         assert_eq!(rep.unmet_count, 1);
         assert_eq!(rep.candidates[0].condition_id, "OC-2");
 
-        // Mahoraga scan: environment tolerated, recurring antigen promoted at count >= 2
+        // Recurring-defect scan: environment tolerated, recurring antigen promoted at count >= 2
         let obs_file = dir.join("observations.jsonl");
         fs::write(
             &obs_file,
@@ -4797,7 +4797,7 @@ mod tests {
         // false side 6: an unreadable cache file is measured afresh, said, never read as a hit
         fs::write(&spec.cache_file, "{broken").unwrap();
         measure(std::time::Duration::from_secs(2), &cmd);
-        assert_eq!(runs(), 7, "走査不能 (cache unreadable) is measured afresh, not read as a hit");
+        assert_eq!(runs(), 7, "unmeasurable (cache unreadable) is measured afresh, not read as a hit");
         // an unmeasurable that is not a timeout (could not be started) is never kept
         let (stb, _, _, _) = measure(one_s, &broken);
         assert_eq!(stb, "unmeasurable");
@@ -6108,7 +6108,7 @@ mod tests {
         let _ = fs::remove_dir_all(&tmp);
         fs::create_dir_all(tmp.join("docs")).unwrap();
 
-        // 1. Mahoraga scan: count >= 2 promotes to machine_route_queue.jsonl; count == 1 stays unpromoted
+        // 1. Recurring-defect scan: count >= 2 promotes to machine_route_queue.jsonl; count == 1 stays unpromoted
         let log_file = tmp.join("hook_events.jsonl");
         let queue_file = tmp.join("docs/mahoraga_route_queue.jsonl");
         fs::write(

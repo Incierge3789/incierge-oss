@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""incierge.loop.engine — Deterministic Agentic-Native 1-Flow Loop & Mahoraga Immune Engine.
+"""incierge.loop.engine — Deterministic Agentic-Native 1-Flow Loop & Recurring-Defect Engine.
 
 Implements the complete deterministic loop without prose sprint/handoff overhead:
 1. `diff_compute`: Evaluates desired-state conditions (`docs/outcome_contracts/conditions.jsonl`)

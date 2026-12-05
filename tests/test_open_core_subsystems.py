@@ -295,7 +295,7 @@ class TestOpenCoreSubsystems(unittest.TestCase):
             self.assertTrue(verify_dispatch_token(root, build_tok, target_write_file="src/x.py", now_epoch=1_800_000_010)["valid"])
             self.assertFalse(verify_dispatch_token(root, build_tok, target_write_file="src/other.py", now_epoch=1_800_000_010)["valid"])
 
-            # Mahoraga scan + dual-control class verification
+            # Recurring-defect scan + dual-control class verification
             obs_path = root / "docs" / "observations.jsonl"
             obs_path.write_text(
                 "\n".join([
@@ -577,6 +577,30 @@ class TestOpenCoreSubsystems(unittest.TestCase):
             self.assertTrue(pre_cmd.endswith("pre_tool_use_gate.cmd"))
             codex_toml = (root / ".codex" / "config.toml").read_text(encoding="utf-8")
             self.assertIn(r'"C:\\Tools\\venv\\Scripts\\python.exe"', codex_toml)
+
+
+class TestLoopScanAlias(unittest.TestCase):
+    """`incierge loop defect-scan` is the plain-English name of `mahoraga-scan`: same report, same exit code."""
+
+    def _run(self, action, obs):
+        from incierge.cli import main
+        buf = io.StringIO()
+        with mock.patch("sys.stdout", buf):
+            rc = main(["loop", action, "--observations", str(obs), "--threshold", "2", "--python-only"])
+        return rc, json.loads(buf.getvalue())
+
+    def test_alias_matches_original_and_scan_is_not_vacuous(self):
+        with tempfile.TemporaryDirectory() as td:
+            obs = pathlib.Path(td) / "o.jsonl"
+            row = json.dumps({"defect_class": "sandbox", "reason_code": "subshell_bypass", "write_files": ["src/s.py"]})
+            obs.write_text(row + "\n" + row + "\n", encoding="utf-8")
+            rc_a, a = self._run("defect-scan", obs)
+            rc_b, b = self._run("mahoraga-scan", obs)
+            self.assertEqual((rc_a, rc_b), (0, 0))
+            self.assertEqual(a, b)
+            self.assertEqual(a["promoted_count"], 1, "positive control: two equal defects are promoted")
+            obs.write_text(row + "\n", encoding="utf-8")
+            self.assertEqual(self._run("defect-scan", obs)[1]["promoted_count"], 0, "negative control: one is not")
 
 
 if __name__ == "__main__":

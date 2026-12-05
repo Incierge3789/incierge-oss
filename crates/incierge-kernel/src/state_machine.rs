@@ -155,7 +155,7 @@ impl TaskRecord {
                 let default_sprint = sprint_id.unwrap_or("S000").to_string();
                 let default_title = match title {
                     Some(t) if !t.trim().is_empty() => t.to_string(),
-                    _ if id.starts_with("MAHO-") => format!("Mahoraga immune task {}", id),
+                    _ if id.starts_with("MAHO-") => format!("recurring-defect repair task {}", id),
                     _ => title.unwrap_or("").to_string(),
                 };
                 TaskRecord {

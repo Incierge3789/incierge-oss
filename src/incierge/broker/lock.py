@@ -94,7 +94,7 @@ class GitLockBroker:
                 try:
                     content = dot_git.read_text(encoding="utf-8").strip()
                 except OSError:
-                    # 走査不能 / 判定不能: .git 読み取り失敗 (0 件と読まない)
+                    # Unmeasurable / indeterminate: .git read failed (never read as zero findings)
                     return dot_git
                 if content.startswith("gitdir:"):
                     raw = content.split("gitdir:", 1)[1].strip()
@@ -110,13 +110,13 @@ class GitLockBroker:
     def check_lock(self) -> Dict[str, Any]:
         """Check status of index.lock."""
         if not self.lock_file.exists():
-            return {"locked": False, "reason": "No lock file present (走査完了・ロックなし)"}
+            return {"locked": False, "reason": "No lock file present (scan complete, no lock)"}
 
         try:
             stat = self.lock_file.stat()
             age = time.time() - stat.st_mtime
         except OSError:
-            # 走査不能: stat 取得エラー (0 件と読まない)
+            # Unmeasurable: stat failed (never read as zero findings)
             return {"locked": False, "reason": "Lock file vanished during check"}
 
         holder_pid, holder_cmd = self._find_lock_holder()

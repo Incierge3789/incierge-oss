@@ -7,7 +7,7 @@ CLI of the incierge Python package (no runtime dependencies):
 - `incierge install-hooks`: Install hook scripts for Claude Code and Cursor (Cursor: beforeShellExecution and stop only) and Guard MCP config for Claude Code, Cursor, Codex and Antigravity
 - `incierge router`: 6-runner capacity planner & cross-family reviewer selector
 - `incierge review`: Cross-review admission check (3-round budget, timeout floor)
-- `incierge loop`: desired-state loop (`diff`, `authorize`, `dispatch`, `mahoraga-scan`, `verify-class`)
+- `incierge loop`: desired-state loop (`diff`, `authorize`, `dispatch`, `mahoraga-scan` / `defect-scan`, `verify-class`)
 - `incierge guard-mcp`: Run the 7-tool Guard MCP JSON-RPC 2.0 stdio server
 - `incierge kernel`: Inspect or build optional native Rust `incierge-kernel`
 - `incierge doctor`: Check doctrine file, decision-log hash chain, and sandbox positive/negative controls
@@ -244,7 +244,7 @@ def cmd_loop(args: argparse.Namespace) -> int:
         print(json.dumps(plan.to_dict(), indent=2, ensure_ascii=False))
         return 0
 
-    if args.action == "mahoraga-scan":
+    if args.action in ("mahoraga-scan", "defect-scan"):      # "mahoraga-scan" is the original name, kept as an alias
         obs = pathlib.Path(args.observations) if args.observations else (repo_root / "docs" / "observations.jsonl")
         mrep = run_kernel_mahoraga_scan(
             obs, threshold=args.threshold, repo_root=repo_root, prefer_rust=not args.python_only
@@ -604,12 +604,12 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_rev.set_defaults(func=cmd_review)
 
     # loop
-    p_loop = subparsers.add_parser("loop", help="Desired-state loop & Mahoraga defect scan")
-    p_loop.add_argument("action", choices=["diff", "authorize", "dispatch", "mahoraga-scan", "verify-class"])
+    p_loop = subparsers.add_parser("loop", help="Desired-state loop & recurring-defect scan")
+    p_loop.add_argument("action", choices=["diff", "authorize", "dispatch", "mahoraga-scan", "defect-scan", "verify-class"])
     p_loop.add_argument("--repo", default=".", help="Repository root")
     p_loop.add_argument("--conditions", default=None, help="Path to conditions.jsonl")
     p_loop.add_argument("--observations", default=None, help="Path to observations.jsonl")
-    p_loop.add_argument("--threshold", type=int, default=2, help="Mahoraga promotion threshold")
+    p_loop.add_argument("--threshold", type=int, default=2, help="recurring-defect promotion threshold")
     p_loop.add_argument("--unit-key", default="OC-1", help="Unit key for authorize")
     p_loop.add_argument("--stage", default="build", choices=["scout", "build"], help="Slice dispatch stage")
     p_loop.add_argument("--write-files", default="", help="Comma-separated write_files for authorize")

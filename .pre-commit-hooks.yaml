@@ -1,0 +1,22 @@
+# Hook definitions for https://pre-commit.com (consumers add this repository under `repos:` in their
+# .pre-commit-config.yaml and pick the hook ids they want). Every `entry` is a console script that
+# pyproject.toml installs; the hooks need nothing beyond the package itself (no runtime dependencies).
+- id: incierge-gate
+  name: incierge gate (empty-judgement and tautological-assertion checks)
+  description: >-
+    Rule 5 gate over the staged Python files: a check that builds a population must separate "empty"
+    from "unmeasurable", and an assertion that can never fail is rejected. Exit 1 on a violation,
+    exit 2 when a file could not be read (never read as a pass).
+  entry: incierge gate
+  language: python
+  types: [python]
+- id: incierge-doctor
+  name: incierge doctor (doctrine file, decision-log chain, sandbox controls)
+  description: >-
+    Checks the doctrine file, the hash chain of the decision log and the sandbox positive and negative
+    controls for the repository. Manual stage: run with `pre-commit run --hook-stage manual incierge-doctor`.
+  entry: incierge doctor
+  language: python
+  pass_filenames: false
+  always_run: true
+  stages: [manual]

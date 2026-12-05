@@ -64,7 +64,7 @@ Request:
 Real response (the `text` field is a JSON string):
 
 ```json
-{"jsonrpc": "2.0", "id": 3, "result": {"content": [{"type": "text", "text": "{\n  \"allowed\": true,\n  \"reason\": \"Command passed semantic sandbox verification (0 件と読まない・検証完了)\",\n  \"violation_type\": null,\n  \"command_head\": \"git\"\n}"}], "isError": false}}
+{"jsonrpc": "2.0", "id": 3, "result": {"content": [{"type": "text", "text": "{\n  \"allowed\": true,\n  \"reason\": \"Command passed semantic sandbox verification\",\n  \"violation_type\": null,\n  \"command_head\": \"git\"\n}"}], "isError": false}}
 ```
 
 ### Blocked command

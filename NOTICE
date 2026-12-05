@@ -8,7 +8,7 @@ Everything in this repository is licensed under the Apache License, Version 2.0
 deterministic oracle stage, the one-shot and continuous rollback reflex, the
 offline Ed25519 verification primitive, the policy checks, runner planning, the
 runtime hook chain, the review admission check, the desired-state loop, the
-Mahoraga defect scan, the guard tools, and the optional kernel. There is no
+recurring-defect scan, the guard tools, and the optional kernel. There is no
 separately licensed part; see COMMERCIAL_BOUNDARY.md and TRADEMARK.md.
 
 ---

@@ -55,6 +55,30 @@ Tests: official NIST ACVP sigVer vectors (selected cases, source URL and file sh
 cases), RFC 8032 Ed25519 vectors, and cross-checks against the `cryptography` package, which is used by the tests
 only and skipped if absent. The externalMu and preHash ACVP groups are not covered by this verifier.
 
+### Project Wycheproof conformance
+
+`tests/test_wycheproof.py` runs the vendored [Project Wycheproof](https://github.com/C2SP/wycheproof) vectors
+(`testvectors_v1/`, upstream revision `c0cfeee0654850a5f407628a00381e6e685227cd`, Apache-2.0; source, licence and the
+SHA-256 of every file are in `tests/fixtures/wycheproof/`) through every verify path: `licensing.ed25519_verify`,
+`ed25519_verify_pure`, `crypto_agility.verify("ed25519", ...)` and `mldsa.verify` for ML-DSA-44 / 65 / 87 (with the
+vector's context string). Policy: `valid` must verify, `invalid` must be rejected, and `acceptable` must be rejected as
+well (strict policy).
+
+| file | valid | invalid | acceptable | false accept | false reject | unsupported |
+|---|---|---|---|---|---|---|
+| `ed25519_test.json` | 117 | 64 | 29 (8 `SmallOrderPublicKey`, 21 `MixedOrderPublicKey`) | 0 | 0 | 0 |
+| `mldsa_44_verify_test.json` | 77 | 103 | 0 | 0 | 0 | 0 |
+| `mldsa_65_verify_test.json` | 79 | 131 | 0 | 0 | 0 | 0 |
+| `mldsa_87_verify_test.json` | 71 | 170 | 0 | 0 | 0 | 0 |
+
+The edge classes the files carry (`SignatureMalleability` for non-canonical S, `SmallOrderPublicKey`,
+`MixedOrderPublicKey`, `InvalidEncoding`, `SignatureWithGarbage`, `TruncatedSignature`, `CompressedSignature`,
+`InvalidSignature`; for ML-DSA `InvalidHintsEncoding`, `InfinityNormViolation`, `InvalidContext`, wrong key and
+signature lengths, `ZeroPublicKey`, boundary cases) are asserted individually. The first run found 29 false accepts
+under the strict policy: all 29 `acceptable` Ed25519 vectors, whose public key is a small-order or mixed-order point
+(including the identity key, with which any message verifies without the private key). The verifier now rejects any
+public key that is not a non-identity point of the prime-order subgroup; no `valid` vector changed.
+
 ## License token
 
 Payload `alg` may be any registered id. Keyring value: a hex string (Ed25519, unchanged) or

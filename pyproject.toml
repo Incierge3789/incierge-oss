@@ -22,7 +22,7 @@ keywords = [
     "rust",
 ]
 authors = [
-    { name = "Incierge Open Source Authors", email = "dev@example.com" }
+    { name = "Incierge Open Source Authors" }
 ]
 classifiers = [
     "Development Status :: 4 - Beta",

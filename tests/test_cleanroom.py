@@ -57,6 +57,9 @@ class TestCleanroomGovernance(unittest.TestCase):
                                 stdlib_names.add(top)
 
         # Allow internal package name
+        # Windows-only standard-library modules have no spec on other platforms, so the fallback above cannot see them.
+        if not hasattr(sys, "stdlib_module_names"):
+            stdlib_names.update({"msvcrt", "winreg", "_winapi", "nt"})
         allowed_top_levels = stdlib_names | {"incierge", "__future__"}
 
         external_imports = []
@@ -100,13 +103,13 @@ class TestCleanroomGovernance(unittest.TestCase):
             # Falsifiability: must contain both positive and negative assertions
             has_positive = (
                 "positive control" in code_lower
-                or "陽性対照" in code
+                or "陽性対照" in code  # legacy Japanese term, still accepted
                 or "asserttrue" in code_lower
                 or "assertequal" in code_lower
             )
             has_negative = (
                 "negative control" in code_lower
-                or "陰性対照" in code
+                or "陰性対照" in code  # legacy Japanese term, still accepted
                 or "assertraises" in code_lower
                 or "assertfalse" in code_lower
                 or "violates" in code_lower

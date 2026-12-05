@@ -167,7 +167,7 @@ class ProfileAndArgv(unittest.TestCase):
         fake = iso.bwrap_argv(synth, ["true"], bwrap="bwrap", exists=lambda p: True,
                               isdir=lambda p: not p.endswith(".netrc"))
         outside = [p for p in synth.credential_paths() if not p.startswith(("/tmp/", "/proc/", "/dev/"))]
-        self.assertTrue(outside, "走査不能を 0 件と読まない: credential path が 0 件")
+        self.assertTrue(outside, "unmeasurable: no credential paths found; an empty population is never read as zero findings")
         for p in outside:
             self.assertIn(p, fake)
         # the worktree bind comes after every tmpfs (a worktree under /tmp must survive --tmpfs /tmp)
@@ -618,6 +618,130 @@ class OracleStageRealBackend(unittest.TestCase):
         self.assertEqual(item["kind"], "oracle")
         self.assertEqual(item["result"], "unmeasurable", "the blocked write makes the oracle unmeasurable, not a pass: %r" % item)
         self.assertEqual((doc["result"], doc["rc"]), ("unmeasurable", 2))
+
+
+class ComparisonBenchmark(unittest.TestCase):
+    """--compare: plain subprocess / incierge isolation / docker --network=none on the same workload. A column that
+    cannot be measured says so with a reason; it is never 0 and never a guess."""
+
+    def test_docker_absent_is_unmeasurable_with_reason(self):
+        be, why = bench.docker_availability(which=lambda name: None)
+        self.assertIsNone(be)
+        self.assertIn("not found", why)
+
+    def test_docker_daemon_down_and_no_image_are_unmeasurable(self):
+        class CP:
+            def __init__(self, rc, out="", err=""):
+                self.returncode, self.stdout, self.stderr = rc, out, err
+        be, why = bench.docker_availability(which=lambda n: "/x/docker", run=lambda *a, **k: CP(1, "", "Cannot connect"))
+        self.assertIsNone(be)
+        self.assertIn("daemon", why)
+
+        def run(cmd, **k):
+            return CP(0, "") if "image" in cmd or "info" in cmd else CP(0)
+        be, why = bench.docker_availability(which=lambda n: "/x/docker", run=run)
+        self.assertIsNone(be)
+        self.assertIn("never pulls", why)
+
+    def test_docker_image_that_cannot_run_python_is_unmeasurable(self):
+        class CP:
+            def __init__(self, rc, out="", err=""):
+                self.returncode, self.stdout, self.stderr = rc, out, err
+        def run(cmd, **k):
+            return CP(125, "", "exec: python3: not found") if "run" in cmd else CP(0, "24.0")
+        be, why = bench.docker_availability("img:1", which=lambda n: "/x/docker", run=run)
+        self.assertIsNone(be)
+        self.assertIn("python3", why)
+
+    def test_docker_argv_is_network_none_with_two_mounts_and_no_host_interpreter(self):
+        spec = iso.make_spec(tempfile.mkdtemp(), tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, spec.worktree, True)
+        self.addCleanup(shutil.rmtree, spec.private_dir, True)
+        argv = bench.docker_backend("img:1", "docker").wrap(spec, ["/host/python", "-c", "pass"])
+        self.assertEqual(argv[argv.index("docker"):argv.index("docker") + 3], ["docker", "run", "--rm"])
+        self.assertEqual(argv[0], "/usr/bin/env")
+        self.assertIn("--network=none", argv)
+        self.assertEqual(sum(1 for a in argv if a == "-v"), 2)
+        self.assertNotIn("/host/python", argv)
+        self.assertEqual(argv[-3:], ["img:1", "-c", "pass"])
+
+    def test_docker_client_gets_its_env_but_the_container_does_not(self):
+        spec = iso.make_spec(tempfile.mkdtemp(), tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, spec.worktree, True)
+        self.addCleanup(shutil.rmtree, spec.private_dir, True)
+        with mock.patch.dict(os.environ, {"DOCKER_HOST": "unix:///x/docker.sock", "AWS_SECRET_ACCESS_KEY": "s3cr3t"}):
+            argv = bench.docker_backend("img:1", "docker").wrap(spec, ["py", "-c", "pass"])
+        i = argv.index("docker")
+        self.assertIn("DOCKER_HOST=unix:///x/docker.sock", argv[:i], "the client needs the daemon address")
+        self.assertNotIn("DOCKER_HOST=unix:///x/docker.sock", argv[i:], "the container must not receive it")
+        self.assertFalse(any("s3cr3t" in a for a in argv), "positive control for the leak check: no secret is forwarded")
+
+    def test_docker_that_cannot_see_the_host_dirs_is_unmeasurable_not_all_blocked(self):
+        be = bench.docker_backend("img:1", "docker")
+        doc = bench.run_comparison(reps=1, mode="off", docker=(be, ""), mount_probe=lambda b, base: False)
+        d = doc["columns"]["docker"]
+        self.assertEqual((d["status"], d["attacks"]), ("unmeasurable", None))
+        self.assertIn("cannot see host directories", d["reason"])
+
+    def test_fixture_moves_to_home_when_only_the_temp_dir_is_invisible(self):
+        seen = []
+
+        def probe(b, base):
+            seen.append(base)
+            return base == os.path.expanduser("~")
+        dead = iso.Backend("docker", lambda spec, argv: ["/nonexistent/binary-xyz"], "img:1")
+        doc = bench.run_comparison(reps=1, mode="off", docker=(dead, ""), mount_probe=probe)
+        self.assertEqual(seen, [tempfile.gettempdir(), os.path.expanduser("~")])
+        self.assertEqual(doc["columns"]["docker"]["status"], "unmeasurable", "the fake backend never runs a child")
+        self.assertEqual(doc["columns"]["unisolated"]["status"], "measured")
+        self.assertFalse([n for n in os.listdir(os.path.expanduser("~")) if n.startswith("incierge-bench-")],
+                         "the world under home is removed afterwards")
+
+    def test_mount_probe_is_false_for_a_command_that_cannot_run(self):
+        dead = iso.Backend("docker", lambda spec, argv: ["/nonexistent/binary-xyz"], "img:1")
+        base = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, base, True)
+        self.assertFalse(bench.docker_can_mount(dead, base))
+        ok = iso.Backend("docker", lambda spec, argv: [sys.executable, "-c", "pass"], "img:1")
+        self.assertTrue(bench.docker_can_mount(ok, base), "positive control: a command that exits 0 is a visible mount")
+
+    def test_compare_with_docker_unmeasurable_keeps_other_columns(self):
+        doc = bench.run_comparison(reps=1, mode="off", docker=(None, "docker executable not found on PATH"))
+        self.assertEqual(doc["schema"], "incierge.isolation_compare.v1")
+        d = doc["columns"]["docker"]
+        self.assertEqual((d["status"], d["p50_ms"], d["p95_ms"], d["attacks"]), ("unmeasurable", None, None, None))
+        self.assertIn("not found", d["reason"])
+        u = doc["columns"]["unisolated"]
+        self.assertEqual(u["status"], "measured")
+        self.assertEqual(set(u["attacks"].values()), {"succeeded"}, "positive control: every attack gets through")
+        self.assertGreater(u["p50_ms"], 0)
+        json.dumps(doc)
+        text = bench.render_comparison(doc)
+        self.assertIn("unmeasurable", text)
+
+    def test_compare_marks_a_backend_whose_child_does_not_run_as_unmeasurable(self):
+        dead = iso.Backend("docker", lambda spec, argv: ["/nonexistent/binary-xyz"])
+        doc = bench.run_comparison(reps=1, mode="off", docker=(dead, ""))
+        d = doc["columns"]["docker"]
+        self.assertEqual(d["status"], "unmeasurable")
+        self.assertIsNone(d["p50_ms"])
+
+    def test_compare_cli_writes_json(self):
+        out = pathlib.Path(tempfile.mkdtemp(prefix="incierge-bench-")) / "c.json"
+        self.addCleanup(shutil.rmtree, str(out.parent), True)
+        with mock.patch("sys.stdout"), mock.patch.object(bench, "docker_availability", return_value=(None, "no docker")):
+            rc = bench.main(["--compare", "--reps", "1", "--mode", "off", "--out", str(out)])
+        self.assertEqual(rc, 0)
+        self.assertEqual(json.loads(out.read_text())["columns"]["docker"]["status"], "unmeasurable")
+
+    def test_real_docker_blocks_every_attack_when_usable(self):
+        be, why = bench.docker_availability()
+        if be is None:
+            self.skipTest("docker not usable here: " + why)
+        doc = bench.run_comparison(reps=1, mode="off", docker=(be, ""))
+        d = doc["columns"]["docker"]
+        self.assertEqual(d["status"], "measured", d)
+        self.assertEqual(set(d["attacks"].values()), {"blocked"})
 
 
 if __name__ == "__main__":

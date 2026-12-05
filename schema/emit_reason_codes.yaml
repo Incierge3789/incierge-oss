@@ -1,30 +1,30 @@
-# emit_reason_codes.yaml — 発生時タイピングの**閉じたラベル集合** (P3)
+# emit_reason_codes.yaml - the **closed label set** for typing at emit time (P3)
 #
 # doctrine (IP learning boundary) P3:
-#   「in-flight 内容は emit 時点で列挙型ラベルに制約する。
-#     中立化の後処理レーンは作らない」
+#   "In-flight content is constrained to enumerated labels at emit time.
+#    No post-hoc neutralization lane is built."
 #
-# **ここに無いラベルは emit できない。** 自由記述を書く経路を構造的に持たせない。
-# ラベルは**構造**なので repo に置いてよい (実識別子ではない)。
+# **A label that is not listed here cannot be emitted.** There is structurally no path for free text.
+# Labels are **structure**, so they may live in the repo (they are not real identifiers).
 #
-# 2026-08-02 実測で P3 の対象は 31 file / 3,033 件。上位欄:
+# Measured 2026-08-02: P3 covers 31 files / 3,033 records. Top fields:
 #   payload_summary 1009 / analysis.tail 750 / candidates.raw_evidence 394 /
 #   reason 306 / cause 198 / failures.reason 158
 
 version: 1
 
-# 介入・差し戻し・停止の理由 (approval_question_block ほか)
+# Reasons for intervention, hand-back and stop (approval_question_block and others)
 intervention:
-  - awaiting_ruling          # 裁定待ちを提示した
-  - option_presented         # 選択肢を提示した
-  - confirmation_requested   # 確認を求めた
-  - work_handed_back         # 作業主体を人へ戻した
-  - blocked_by_policy        # policy により停止
-  - blocked_by_gate          # gate により停止
-  - no_intervention          # 介入なし
-  - repaired_by_gate         # gate が **修理方向として許可** した (壊れた現在地を正しい値へ直す操作。2026-08-03)
+  - awaiting_ruling          # presented a request awaiting a ruling
+  - option_presented         # presented options
+  - confirmation_requested   # asked for confirmation
+  - work_handed_back         # handed the work back to a human
+  - blocked_by_policy        # stopped by policy
+  - blocked_by_gate          # stopped by a gate
+  - no_intervention          # no intervention
+  - repaired_by_gate         # the gate **allowed it as a repair direction** (an operation that fixes a broken current state to the correct value; 2026-08-03)
 
-# 失敗・停止の原因 (failures.reason / cause / report.cause)
+# Causes of failure and stop (failures.reason / cause / report.cause)
 failure_cause:
   - config_unreadable
   - config_invalid
@@ -40,9 +40,9 @@ failure_cause:
   - type_mismatch
   - not_implemented
   - upstream_failed
-  - unknown                  # **不明を不明として打つ。推測で埋めない**
+  - unknown                  # **Record unknown as unknown. Never fill it with a guess.**
 
-# 判定の要約 (payload_summary)
+# Verdict summary (payload_summary)
 verdict_summary:
   - pass
   - block
@@ -52,7 +52,7 @@ verdict_summary:
   - degraded
   - refused
 
-# 証拠の種別 (candidates.raw_evidence の置換)
+# Kind of evidence (replaces candidates.raw_evidence)
 evidence_kind:
   - ledger_record
   - test_result
@@ -61,31 +61,31 @@ evidence_kind:
   - external_review
   - none
 
-# lane 越境の拒否・隔離 (next-axis-select の dropped_cross_lane.reason /
-# locus_out_of_lane[].reason。定義点 = _project_boundary.lane_refusal)
-# 2026-08-11: 89 字の散文を構造ラベル化。owner 値は別置き
-# (goal= / target= の値は registry owner の閉集合)。
+# Rejection / quarantine of cross-lane access (next-axis-select dropped_cross_lane.reason /
+# locus_out_of_lane[].reason. Definition point = _project_boundary.lane_refusal)
+# 2026-08-11: an 89-character prose string was turned into structural labels. Owner values are kept separately
+# (the goal= / target= values are a closed set of registry owners).
 lane_route:
-  - owner_lane_mismatch       # goal と target の owner lane が不一致 → 起票拒否
+  - owner_lane_mismatch       # owner lanes of goal and target differ -> filing rejected
 
-# 捕捉 record の定型注記 (credential_exposure_detect.py の note)
-# 2026-08-11: 毎 record 同一の説明散文 (113 字) を列挙ラベル化。説明は emitter の
-# comment と triage_transcript_secrets.py 側 doc が持つ
+# Standard note on captured records (note in credential_exposure_detect.py)
+# 2026-08-11: identical explanatory prose (113 characters) on every record was turned into an enumerated label. The explanation lives in the emitter's
+# comment and in the docs on the triage_transcript_secrets.py side
 capture_note:
-  - value_not_recorded        # 値は記録していない (fp + len のみ)
+  - value_not_recorded        # the value is not recorded (fingerprint + length only)
 
-# 上記に収まらない場合の扱い。**pass ではない。**
-# ラベルを選べないものは quarantine へ落とし、語彙更新ループ (K1) の入力にする。
-# 無人運転の物理層 (unattended-physical-guard の payload.checks[].detail)
-# 2026-08-03: 自由記述で書いており prose ratchet を赤にしていた。
-# **状態は列挙、数値は別 field** (数値を文にしない)。
+# Handling of anything that fits none of the above. **This is not a pass.**
+# Anything for which no label can be chosen goes to quarantine and becomes input to the vocabulary update loop (K1).
+# Physical layer of unattended operation (payload.checks[].detail of unattended-physical-guard)
+# 2026-08-03: it was written as free text and turned the prose ratchet red.
+# **State is enumerated; numbers go in a separate field** (never put numbers into a sentence).
 physical_layer:
-  - caffeinate_running        # 常駐している
-  - caffeinate_absent         # 常駐していない (--apply で起動)
-  - cli_not_found             # cc CLI が PATH/実体とも不達
-  - cli_version_ok            # --version が rc=0
-  - cli_probe_failed          # --version が非 0 / 例外
-  - spawn_exit_nonzero        # 直近 1h に非 0 終了の spawn がある (件数は count 欄)
-  - spawn_exit_clean          # 非 0 終了なし
+  - caffeinate_running        # running resident
+  - caffeinate_absent         # not running (started with --apply)
+  - cli_not_found             # cc CLI unreachable, both on PATH and as an executable
+  - cli_version_ok            # --version returned rc=0
+  - cli_probe_failed          # --version returned non-zero or raised
+  - spawn_exit_nonzero        # a spawn exited non-zero in the last hour (count is in the count field)
+  - spawn_exit_clean          # no non-zero exits
 
 on_unmappable: quarantine

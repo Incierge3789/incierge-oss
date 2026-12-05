@@ -23,7 +23,7 @@ class TestCli(unittest.TestCase):
     """Test suite for universal CLI entrypoint."""
 
     def test_init_command_positive(self):
-        """陽性対照: incierge init でガバナンスファイルが生成されることを検証。"""
+        """Positive control: incierge init generates the governance files."""
         with tempfile.TemporaryDirectory() as td:
             rc = main(["init", td])
             self.assertEqual(rc, 0)
@@ -34,18 +34,18 @@ class TestCli(unittest.TestCase):
             self.assertIn("Zero-Human Intervention Principle", content)
 
     def test_sandbox_cli_positive(self):
-        """陽性対照: incierge sandbox で安全なコマンドが rc=0 となることを検証。"""
+        """Positive control: incierge sandbox returns rc=0 for a safe command."""
         rc = main(["sandbox", "ls", "-la"])
         self.assertEqual(rc, 0)
 
     def test_sandbox_cli_negative_control(self):
-        """陰性対照 (Negative Control): incierge sandbox で危険なコマンドが rc=2 (BLOCK) となることを検証。"""
+        """Negative control: incierge sandbox returns rc=2 (BLOCK) for a dangerous command."""
         rc = main(["sandbox", "git", "reset", "--hard"])
         self.assertEqual(rc, 2)
         self.assertFalse(rc == 0)
 
     def test_adapter_cli_list_positive(self):
-        """陽性対照: incierge adapter list で利用可能プロバイダが表示されることを検証。"""
+        """Positive control: incierge adapter list shows the available providers."""
         with patch("sys.stdout", new=io.StringIO()) as fake_out:
             rc = main(["adapter", "list"])
             self.assertEqual(rc, 0)
@@ -55,7 +55,7 @@ class TestCli(unittest.TestCase):
             self.assertIn("gemini", output)
 
     def test_adapter_cli_format_positive(self):
-        """陽性対照: incierge adapter format でリクエストペイロードが生成されることを検証。"""
+        """Positive control: incierge adapter format produces a request payload."""
         with patch("sys.stdout", new=io.StringIO()) as fake_out:
             rc = main(["adapter", "format", "-m", "claude", "-p", "Test prompt"])
             self.assertEqual(rc, 0)
@@ -64,7 +64,7 @@ class TestCli(unittest.TestCase):
             self.assertIn("Test prompt", output)
 
     def test_adapter_cli_format_negative_control(self):
-        """陰性対照 (Negative Control): 未知のプロバイダ指定でエラー rc=1 となることを検証。"""
+        """Negative control: an unknown provider yields an error with rc=1."""
         with patch("sys.stderr", new=io.StringIO()) as fake_err:
             rc = main(["adapter", "format", "-m", "unknown_provider_foo", "-p", "Test"])
             self.assertEqual(rc, 1)

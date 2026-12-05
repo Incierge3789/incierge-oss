@@ -29,7 +29,7 @@ def load_canonical_phases() -> List[str]:
             data = json.loads(p.read_text(encoding="utf-8"))
             return data.get("phases", [])
         except OSError:
-            # 走査不能 / 判定不能: 定義読み取り失敗 (0 件と読まない)
+            # Unmeasurable / indeterminate: failed to read definitions (never read as zero findings)
             pass
 
     # Default sequence if definition is unavailable

@@ -1,0 +1,44 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
+  "name": "io.github.incierge3789/incierge",
+  "title": "incierge Guard & Semantic Sandbox",
+  "description": "Zero-dependency local stdio MCP server for AI coding agents: sandbox gates, protected-path checks, and hash-chained decisions.",
+  "version": "0.4.1",
+  "websiteUrl": "https://incierge.jp/oss/",
+  "repository": {
+    "url": "https://github.com/Incierge3789/incierge-oss",
+    "source": "github"
+  },
+  "packages": [
+    {
+      "registryType": "pypi",
+      "registryBaseUrl": "https://pypi.org",
+      "identifier": "incierge",
+      "version": "0.4.1",
+      "runtimeHint": "uvx",
+      "runtimeArguments": [
+        {
+          "type": "positional",
+          "value": "--from"
+        },
+        {
+          "type": "positional",
+          "value": "incierge"
+        },
+        {
+          "type": "positional",
+          "value": "incierge"
+        }
+      ],
+      "packageArguments": [
+        {
+          "type": "positional",
+          "value": "guard-mcp"
+        }
+      ],
+      "transport": {
+        "type": "stdio"
+      }
+    }
+  ]
+}

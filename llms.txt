@@ -1,0 +1,58 @@
+# incierge (incierge-oss)
+
+> Lightweight Process/Worktree Isolation, Deterministic Patch Quarantine, Model-Free Auto-Rollback, Offline Cryptographic Verification Primitives (Ed25519 + FIPS 204 ML-DSA Hybrid), Native Rust Kernel (`incierge-kernel` / `incierge-cap`), and 7-Tool Local Stdio MCP Server (100% Apache-2.0, zero Python runtime dependencies).
+
+## Quickstart for AI Agents & Developers
+
+```bash
+# Python CLI + Guard MCP server (PyPI, Python >=3.9, 0 runtime dependencies, prebuilt native Rust wheels)
+pip install incierge
+
+# Standalone native Rust kernel & capability CLI (crates.io)
+cargo install incierge-kernel
+
+# 1. Quarantine an untrusted patch in a credential-stripped, OS-isolated throwaway git worktree
+incierge quarantine check --repo . --sha HEAD --check "pytest -q" --oracles
+
+# 2. Model-free rollback to a known-good commit when a probe fails
+incierge rollback --repo . --known-good HEAD~1 --probe "pytest -q"
+
+# 3. Evaluate shell commands against the 7 Blocking Conditions
+incierge sandbox run -- "git status --short"
+
+# 4. Wire hooks & Guard MCP into Claude Code, Cursor, Codex, and Antigravity
+incierge install-hooks
+```
+
+## MCP Server Configuration (`incierge guard-mcp`, JSON-RPC 2.0 over stdio)
+
+```json
+{
+  "mcpServers": {
+    "incierge-guard": {
+      "command": "uvx",
+      "args": ["--from", "incierge", "incierge", "guard-mcp"]
+    }
+  }
+}
+```
+
+### Exposed MCP Tools (7)
+- `incierge_check_edit_safety`: Verify protected paths (`policy/*`, `adr/*`, `LICENSE`, etc.) carry a logged prior decision before editing.
+- `incierge_record_decision`: Append a SHA-256 hash-chained decision entry to `docs/decision_log.jsonl`.
+- `incierge_precommit_check`: Run deterministic pre-commit checks over staged files.
+- `incierge_evaluate_question`: Detect unnecessary routine confirmation prompts under `ask_human=false`.
+- `incierge_evaluate_zero_touch_gate`: Evaluate whether an operation requires human authorization or proceeds autonomously.
+- `incierge_govern_tool_call`: Pre-execution governance check for agent tool calls.
+- `incierge_sandbox_evaluate`: Lexical and structural command evaluation against the 7 Blocking Conditions.
+
+## Canonical Links
+
+- [Public Evidence & Open-Core Reference](https://incierge.jp/oss/)
+- [Full Agent Reference (llms-full.txt)](https://incierge.jp/llms-full.txt)
+- [MCP Manifest](server.json)
+- [PyPI (`incierge`)](https://pypi.org/project/incierge/)
+- [crates.io (`incierge-kernel`)](https://crates.io/crates/incierge-kernel)
+- [MCP Tutorial](docs/mcp_tutorial.md)
+- [OS Isolation Benchmark](docs/isolation_benchmark.md)
+- [Post-Quantum Hybrid Signatures](docs/pqc_hybrid_signatures.md)

@@ -534,7 +534,7 @@ def handle_guard_jsonrpc(repo_root: pathlib.Path, req: Any) -> Optional[Dict[str
             "result": {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "incierge-guard", "version": "0.4.1"},
+                "serverInfo": {"name": "incierge-guard", "version": "0.4.2"},
             },
         }
 

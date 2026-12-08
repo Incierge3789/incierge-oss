@@ -11,7 +11,7 @@ inputs:
   version:
     description: >-
       incierge version to install from PyPI. Empty (default) = the version of the ref this action is used at
-      (uses: Incierge3789/incierge-oss@v0.4.1 installs incierge==0.4.1). A branch or sha ref needs an explicit version.
+      (uses: Incierge3789/incierge-oss@v0.4.2 installs incierge==0.4.2). A branch or sha ref needs an explicit version.
     required: false
     default: ""
   python-version:

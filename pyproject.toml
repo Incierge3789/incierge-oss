@@ -61,3 +61,6 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests", "scripts/tests"]
 pythonpath = ["src"]
+
+[tool.setuptools.package-data]
+incierge = ["SKILL.md", "schemas/*.json"]

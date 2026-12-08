@@ -1,3 +1,4 @@
+include SKILL.md server.json llms.txt
 include LICENSE NOTICE README.md CHANGELOG.md COMMERCIAL_BOUNDARY.md CLA.md TRADEMARK.md
 include Cargo.toml Cargo.lock
 recursive-include crates/incierge-kernel Cargo.toml *.rs

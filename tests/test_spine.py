@@ -93,9 +93,10 @@ class TestAppendAndVerify(Work):
         # Windows opens a descriptor in text mode unless O_BINARY is given, and then writes CRLF. Simulate that platform.
         flag, modes = 0x40000, {}
         real_open, real_write = os.open, os.write
+        real_binary = getattr(os, "O_BINARY", 0)   # on Windows the real descriptor must stay binary, or the OS adds CR itself
 
         def fake_open(path, flags, mode=0o777):
-            fd = real_open(path, flags & ~flag, mode)
+            fd = real_open(path, (flags & ~flag) | real_binary, mode)
             modes[fd] = bool(flags & flag)            # True: a binary descriptor
             return fd
 

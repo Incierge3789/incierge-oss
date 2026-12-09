@@ -131,6 +131,29 @@ def from_rollback(doc: Dict[str, Any], args: Any) -> Dict[str, Any]:
                 "make the probe runnable (%s), then re-run the repro" % _clean(doc.get("why") or "see failed_check", 60))
 
 
+def from_blind_check(doc: Dict[str, Any], args: Any) -> Dict[str, Any]:
+    """From a ``blind-check`` result document: the named check is ``blind_check.<action>``; the reason is a fixed code."""
+    action = str(doc.get("action") or "verify")
+    if action not in ("keygen", "pack", "sign", "verify"):
+        action = "verify"
+    result, rc = str(doc.get("result")), int(doc.get("rc", 2))
+    if result not in _RC or rc not in _RC[result]:
+        result, rc = "unmeasurable", 2
+    if result == "pass":
+        return make("pass", 0, next_step="none: the blind check passes")
+    reason = _clean(doc.get("reason") or "unknown", 40)
+    flags = {"keygen": ("hybrid_key", "hybrid_pub"), "pack": ("base", "head", "items", "probe_results", "out"),
+             "sign": ("packet", "hybrid_key", "out"), "verify": ("receipt", "packet", "hybrid_pub")}[action]
+    full = "incierge blind-check %s" % action + "".join(" --%s %s" % (f.replace("_", "-"), _q(getattr(args, f, None) or "X")) for f in flags)
+    generic = "incierge blind-check %s %s" % (action, " ".join("--%s <%s>" % (f.replace("_", "-"), f) for f in flags))
+    repro = full if len(full) <= MAX_REPRO else generic[:MAX_REPRO]
+    if result == "fail":
+        step = "reason %s: fix the diff, packet or receipt named by the reason, then re-run the repro" % reason
+    else:
+        step = "reason %s: make every input readable and non-empty, then re-run the repro" % reason
+    return make(result, rc, "blind_check.%s" % action, repro, None, step)
+
+
 _NAME = re.compile(r"^(?:\[[^\]]+\]\s+)?([^\s:]+)")
 
 
@@ -157,6 +180,12 @@ def from_gate(res: Dict[str, Any], args: Any) -> Dict[str, Any]:
     return make("pass", 0, next_step="none: no violations in %d file(s)" % len(res.get("targets") or []))
 
 
+def argparse_like(**kw: Any) -> Any:
+    import argparse
+
+    return argparse.Namespace(**kw)
+
+
 def from_guard(tool: str, arguments: Dict[str, Any], result: Dict[str, Any], is_error: bool) -> Optional[Dict[str, Any]]:
     """From a Guard MCP tool result. Returns None when the call passed (no prescription is needed)."""
     if not is_error:
@@ -164,6 +193,12 @@ def from_guard(tool: str, arguments: Dict[str, Any], result: Dict[str, Any], is_
     keep = ("file_path", "files", "command", "text", "tool_name", "action_description")
     repro = "tools/call %s %s" % (tool, json.dumps({k: v for k, v in (arguments or {}).items() if k in keep},
                                                     separators=(",", ":"), ensure_ascii=True))
+    if tool == "incierge_blind_check_verify":
+        from types import SimpleNamespace
+
+        return from_blind_check(dict(result, action="verify"), SimpleNamespace(**{k: v for k, v in (arguments or {}).items() if isinstance(v, str)}))
+    if tool == "incierge_falsify" and isinstance(result.get("prescription"), dict):
+        return result["prescription"]
     if tool == "incierge_precommit_check":
         viol, unm = result.get("violations") or [], result.get("unmeasurable") or []
         prot = result.get("protected_failures") or []
@@ -183,7 +218,17 @@ def from_guard(tool: str, arguments: Dict[str, Any], result: Dict[str, Any], is_
     if tool == "incierge_govern_tool_call":
         return make("fail", 1, "governed:%s" % (result.get("blocked_by") or "blocked"), repro, None,
                     "change the tool call so the named check passes, then retry")
+    if tool == "incierge_workspace_gc_plan":
+        from incierge.workspace_gc import from_workspace_gc
+
+        return from_workspace_gc(result)
     if tool == "incierge_evaluate_question":
         return make("fail", 1, "question:%s" % (result.get("matched") or "unnecessary_confirmation"), repro, None,
                     "state the decision and continue without asking")
+    if tool == "incierge_spine_project":
+        from incierge.spine import prescription_for
+
+        paths = arguments.get("paths")
+        shown = ",".join(str(p) for p in paths) if isinstance(paths, list) else ""
+        return prescription_for(dict(result, action="project"), argparse_like(file=arguments.get("file"), paths=shown))
     return make("fail", 1, "%s:error" % tool, repro, None, "fix the call, then retry")

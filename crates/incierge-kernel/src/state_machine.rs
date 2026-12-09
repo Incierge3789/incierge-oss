@@ -1384,6 +1384,10 @@ mod red_green_tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(d.join("tests")).unwrap();
         sh(&d, &["init", "-q", "-b", "main"]);
+        // The repository carries its own identity: the code under test runs plain `git revert` (no -c), and a CI host has none.
+        sh(&d, &["config", "user.name", "t"]);
+        sh(&d, &["config", "user.email", "t@x"]);
+        sh(&d, &["config", "commit.gpgsign", "false"]);
         std::fs::write(d.join("app.txt"), "rate = 108\n").unwrap();
         std::fs::write(
             d.join("pytest"),
@@ -1616,6 +1620,10 @@ mod post_merge_gate_tests {
         let _ = std::fs::remove_dir_all(&d);
         std::fs::create_dir_all(&d).unwrap();
         sh(&d, &["init", "-q", "-b", "main"]);
+        // The repository carries its own identity: the code under test runs plain `git revert` (no -c), and a CI host has none.
+        sh(&d, &["config", "user.name", "t"]);
+        sh(&d, &["config", "user.email", "t@x"]);
+        sh(&d, &["config", "commit.gpgsign", "false"]);
         std::fs::write(d.join("kept.txt"), "k").unwrap();
         sh(&d, &["add", "-A"]);
         sh(&d, &["commit", "-q", "-m", "base"]);

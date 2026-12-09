@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""incierge.cli — command-line interface for incierge (v0.4.2).
+"""incierge.cli — command-line interface for incierge (v0.5.0).
 
 CLI of the incierge Python package (no runtime dependencies):
 - `incierge init`: Scaffold a doctrine file (with `--full`: purpose file, conditions and observations ledgers)
@@ -8,7 +8,7 @@ CLI of the incierge Python package (no runtime dependencies):
 - `incierge router`: 6-runner capacity planner & cross-family reviewer selector
 - `incierge review`: Cross-review admission check (3-round budget, timeout floor)
 - `incierge loop`: desired-state loop (`diff`, `authorize`, `dispatch`, `mahoraga-scan` / `defect-scan`, `verify-class`)
-- `incierge guard-mcp`: Run the 7-tool Guard MCP JSON-RPC 2.0 stdio server
+- `incierge guard-mcp`: Run the 12-tool Guard MCP JSON-RPC 2.0 stdio server
 - `incierge kernel`: Inspect or build optional native Rust `incierge-kernel`
 - `incierge doctor`: Check doctrine file, decision-log hash chain, and sandbox positive/negative controls
 - `incierge sandbox`: Evaluate commands against the five command classes of Blocking Conditions 1-5 (conditions 6-7 are separate scripts) / run sandbox MCP
@@ -454,6 +454,41 @@ def cmd_wag(args: argparse.Namespace) -> int:
     return wag.run_cli(args)
 
 
+def cmd_spec(args: argparse.Namespace) -> int:
+    """`spec decompose|coverage`: rc 0 pass, 1 an item has no evidence, 2 unmeasurable (unreadable or empty input, 0 items)."""
+    from incierge import spec_decomposer
+
+    return spec_decomposer.run_cli(args)
+
+
+def cmd_spine(args: argparse.Namespace) -> int:
+    """`spine append|verify|project`: rc 0 pass, 1 the chain is tampered (or an assertion was rejected), 2 unmeasurable."""
+    from incierge import spine
+
+    return spine.run_cli(args)
+
+
+def cmd_workspace_gc(args: argparse.Namespace) -> int:
+    """`workspace-gc plan|run`: rc 0 nothing to do / reclaimed, 1 something not reclaimed, 2 unmeasurable."""
+    from incierge import workspace_gc
+
+    return workspace_gc.run_cli(args)
+
+
+def cmd_blind_check(args: argparse.Namespace) -> int:
+    """`blind-check keygen|pack|sign|verify`: rc 0 pass, 1 fail (tampered / mismatched / verdict fail), 2 unmeasurable."""
+    from incierge import blind_check
+
+    return blind_check.run_cli(args)
+
+
+def cmd_falsify(args: argparse.Namespace) -> int:
+    """`falsify static|mutate`: rc 0 falsifiable, 1 a non-falsifiable check / surviving mutant, 2 unmeasurable."""
+    from incierge import falsify
+
+    return falsify.run_cli(args)
+
+
 def _print_doc(doc: dict, as_json: bool) -> None:
     if as_json:
         print(json.dumps(doc, ensure_ascii=False, default=str))
@@ -627,7 +662,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_loop.set_defaults(func=cmd_loop)
 
     # guard-mcp
-    p_gmcp = subparsers.add_parser("guard-mcp", help="Run the 7-tool Guard MCP JSON-RPC 2.0 server over stdio")
+    p_gmcp = subparsers.add_parser("guard-mcp", help="Run the 12-tool Guard MCP JSON-RPC 2.0 server over stdio")
     p_gmcp.add_argument("--repo", default=".", help="Repository root to govern")
     p_gmcp.set_defaults(func=cmd_guard_mcp)
 
@@ -688,6 +723,92 @@ def build_parser() -> argparse.ArgumentParser:
     p_wag.add_argument("--jwks", default=None, help="verify: local RFC 7517 jwks.json holding the trusted public keys")
     p_wag.add_argument("--trusted-iss", action="append", default=None, help="verify: an issuer to trust (repeatable, at least one)")
     p_wag.set_defaults(func=cmd_wag)
+
+    # spec
+    p_spec = subparsers.add_parser("spec", help="Spec decomposer: stable item list of a Markdown spec; Full-Item Coverage Check against evidence")
+    p_spec.add_argument("action", choices=["decompose", "coverage"])
+    p_spec.add_argument("--file", default=None, help="decompose: the Markdown spec (- for stdin)")
+    p_spec.add_argument("--spec", default=None, help="coverage: the Markdown spec (- for stdin)")
+    p_spec.add_argument("--evidence", nargs="+", default=None, help="coverage: evidence files (a test file, a receipt JSON listing item ids, a diff)")
+    p_spec.add_argument("--json", action="store_true", help="Print the JSON document (decompose always does)")
+    p_spec.add_argument("--prescription", action="store_true", help="Print only the compact prescription JSON (<=300 tokens; see --schema)")
+    p_spec.set_defaults(func=cmd_spec)
+
+    # spine
+    p_sp = subparsers.add_parser("spine", help="Scoped State Spine: a hash-chained record of rejected hypotheses, verified conditions and failure patterns, projected per changed path")
+    p_sp.add_argument("action", choices=["append", "verify", "project"])
+    p_sp.add_argument("--repo", default=".", help="Repository root (default: .); the default spine file is REPO/.incierge/spine.jsonl")
+    p_sp.add_argument("--file", default=None, help="The spine file (default: .incierge/spine.jsonl under --repo)")
+    p_sp.add_argument("--kind", choices=["rejected", "verified", "failure"], default=None, help="append: the kind of fact")
+    p_sp.add_argument("--text", default=None, help="append: the fact, one line (why it was rejected / what was verified / the failure pattern)")
+    p_sp.add_argument("--paths", default=None, help="append: repo-relative paths of the fact; project: the changed paths (comma-separated)")
+    p_sp.add_argument("--cmd", default=None, help="append (verified): the check command that was run")
+    p_sp.add_argument("--rc", type=int, default=None, help="append (verified): the rc of that command, 0..255")
+    p_sp.add_argument("--signature", default=None, help="append (failure): the failure signature")
+    p_sp.add_argument("--ts", default=None, help="append: timestamp to record (default: now, UTC)")
+    p_sp.add_argument("--token-file", default=None, help="append: file holding a workload assertion; its iss / sub / kid are recorded after local verification")
+    p_sp.add_argument("--jwks", default=None, help="append: local RFC 7517 jwks.json for the assertion")
+    p_sp.add_argument("--aud", default=None, help="append: the audience this verifier is, for the assertion")
+    p_sp.add_argument("--trusted-iss", action="append", default=None, help="append: an issuer to trust for the assertion (repeatable)")
+    p_sp.add_argument("--budget", type=int, default=300, help="project: token budget, ceil(len(compact JSON) / 3) (default 300)")
+    p_sp.add_argument("--expect-head", default=None, help="verify: the head hash the chain must end at (detects a cut-off tail)")
+    p_sp.add_argument("--json", action="store_true", help="Print the result document as JSON")
+    p_sp.add_argument("--prescription", action="store_true", help="Print only the compact prescription JSON (<=300 tokens; see --schema)")
+    p_sp.set_defaults(func=cmd_spine)
+
+    # workspace-gc
+    p_gc = subparsers.add_parser("workspace-gc", help="Workspace GC: reclaim finished worktrees, orphan locks and temporary build areas (never a live holder's)")
+    p_gc.add_argument("action", choices=["plan", "run"], help="plan lists what would be removed (never deletes); run removes it, largest first")
+    p_gc.add_argument("--repo", default=None, help="Git repository whose linked worktrees are candidates")
+    p_gc.add_argument("--tmp-root", action="append", default=None, help="Scratch directory to scan for pytest / cargo / *.tmp areas and lock files (repeatable)")
+    p_gc.add_argument("--min-age", default="6h", help="Minimum age of anything removed, like 6h / 30m / 2d (a bare number is hours)")
+    p_gc.add_argument("--if-needed", action="store_true", help="Act only when free space is under the waterline or has dropped by more than the drop threshold since the last run's sample")
+    p_gc.add_argument("--min-free-gb", type=float, default=10.0, help="Waterline in GiB of free space")
+    p_gc.add_argument("--min-free-pct", type=float, default=None, help="Waterline as a percentage of the filesystem")
+    p_gc.add_argument("--drop-gb", type=float, default=5.0, help="Free-space drop in GiB since the last sample that counts as needed")
+    p_gc.add_argument("--state", default=None, help="State file holding the last free-space sample (default: first --tmp-root, else the repository's git dir)")
+    p_gc.add_argument("--json", action="store_true", help="Output JSON")
+    p_gc.add_argument("--prescription", action="store_true", help="Print only the compact prescription JSON (<=300 tokens; see --schema)")
+    p_gc.set_defaults(func=cmd_workspace_gc)
+
+    # blind-check
+    p_bc = subparsers.add_parser("blind-check", help="Blind Diff Check: pack a diff + acceptance items + probe results, sign a hybrid receipt, verify it offline")
+    p_bc.add_argument("action", choices=["keygen", "pack", "sign", "verify"])
+    p_bc.add_argument("--repo", default=".", help="pack: the git repository")
+    p_bc.add_argument("--base", default=None, help="pack: base revision of git diff base..head")
+    p_bc.add_argument("--head", default=None, help="pack: head revision of git diff base..head")
+    p_bc.add_argument("--items", default=None, help="pack: JSON list of acceptance items [{id, kind, text}]")
+    p_bc.add_argument("--probe-results", default=None, help="pack: JSON list of probe results [{id | command, rc}]")
+    p_bc.add_argument("--out", default=None, help="pack: the packet file to create; sign: the receipt file to create (never overwritten)")
+    p_bc.add_argument("--packet", default=None, help="sign / verify: the packet file")
+    p_bc.add_argument("--receipt", default=None, help="verify: the receipt file")
+    p_bc.add_argument("--hybrid-key", default=None, help="keygen: private key file to create (mode 0600); sign: the private key file")
+    p_bc.add_argument("--hybrid-pub", default=None, help="keygen: public key file to create; verify: the public key file")
+    p_bc.add_argument("--hybrid-alg", choices=["ml-dsa-44+ed25519", "ml-dsa-65+ed25519", "ml-dsa-87+ed25519"], default="ml-dsa-65+ed25519", help="keygen: the composite algorithm")
+    p_bc.add_argument("--wag-token", default=None, help="sign: file holding a workload assertion (needs --jwks and --trusted-iss)")
+    p_bc.add_argument("--wag-key", default=None, help="sign: alternatively a wag key file; the assertion is issued locally (needs --iss and --sub)")
+    p_bc.add_argument("--wag-alg", choices=["EdDSA", "ES256"], default="EdDSA", help="sign: algorithm of --wag-key")
+    p_bc.add_argument("--iss", default=None, help="sign: issuer claim for --wag-key")
+    p_bc.add_argument("--sub", default=None, help="sign: workload identifier claim for --wag-key")
+    p_bc.add_argument("--aud", default=None, help="sign: assertion audience (default incierge-blind-check)")
+    p_bc.add_argument("--jwks", default=None, help="sign / verify: local RFC 7517 jwks.json of the trusted issuer keys")
+    p_bc.add_argument("--trusted-iss", action="append", default=None, help="sign / verify: a trusted issuer (repeatable)")
+    p_bc.add_argument("--json", action="store_true", help="Print the result as one JSON document (see --schema)")
+    p_bc.add_argument("--prescription", action="store_true", help="Print only the compact prescription JSON (<=300 tokens; see --schema)")
+    p_bc.set_defaults(func=cmd_blind_check)
+
+    # falsify
+    p_fa = subparsers.add_parser("falsify", help="Falsification Probe: find checks that cannot fail (static) and mutants no test notices (mutate)")
+    p_fa.add_argument("action", choices=["static", "mutate"])
+    p_fa.add_argument("--path", default=None, help="static: a Python test / checker file or a directory of them")
+    p_fa.add_argument("--target", default=None, help="mutate: the Python file whose decision points are mutated")
+    p_fa.add_argument("--test", default=None, help="mutate: the test command (exit 0 = pass), run in an isolated copy; no shell")
+    p_fa.add_argument("--max-mutants", type=int, default=20, help="mutate: at most this many mutants (1..500)")
+    p_fa.add_argument("--seed", type=int, default=0, help="mutate: seed of the deterministic mutant selection")
+    p_fa.add_argument("--timeout", type=float, default=120.0, help="mutate: seconds allowed per test run")
+    p_fa.add_argument("--json", action="store_true", help="Output JSON")
+    p_fa.add_argument("--prescription", action="store_true", help="Print only the compact prescription JSON (<=300 tokens; see --schema)")
+    p_fa.set_defaults(func=cmd_falsify)
 
     # quarantine
     p_qr = subparsers.add_parser("quarantine", help="Apply a patch in a throw-away worktree and run checks there (model-free)")

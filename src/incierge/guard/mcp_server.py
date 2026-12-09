@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""incierge.guard.mcp_server — Full 7-Tool Guard MCP JSON-RPC 2.0 Server.
+"""incierge.guard.mcp_server — Full 12-Tool Guard MCP JSON-RPC 2.0 Server.
 
 Provides machine-enforced Layer-0 Corrigibility and Zero-Human-Intervention tools
 to Claude Code, Cursor, Codex, Antigravity, and local agents over stdio:
@@ -417,6 +417,34 @@ GUARD_TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "incierge_spine_project",
+        "description": "Read-only: verify the Scoped State Spine hash chain (.incierge/spine.jsonl) and return the minimal rejected / failure / verified rows relevant to the changed paths, within a token budget. A tampered chain returns no rows.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "paths": {"type": "array", "items": {"type": "string"}},
+                "budget": {"type": "integer", "default": 300},
+                "file": {"type": "string", "description": "Spine file, relative to the repository (default .incierge/spine.jsonl)"},
+            },
+            "required": ["paths"],
+        },
+    },
+    {
+        "name": "incierge_blind_check_verify",
+        "description": "Blind Diff Check, offline: verify a signed receipt against its blind packet (digest, recomputed verdict, both hybrid ML-DSA + Ed25519 signature halves, optional provenance against a trusted JWKS). Paths are relative to the repo root.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "receipt": {"type": "string"},
+                "packet": {"type": "string"},
+                "hybrid_pub": {"type": "string"},
+                "jwks": {"type": "string"},
+                "trusted_iss": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["receipt", "packet", "hybrid_pub"],
+        },
+    },
+    {
         "name": "incierge_sandbox_evaluate",
         "description": "Evaluate a shell command against Blocking Conditions 1-5 (lexical command sandbox).",
         "inputSchema": {
@@ -425,7 +453,87 @@ GUARD_TOOLS_SCHEMA: List[Dict[str, Any]] = [
             "required": ["command"],
         },
     },
+    {
+        "name": "incierge_spec_coverage",
+        "description": "Full-Item Coverage Check: decompose a Markdown spec into requirement / acceptance items and check that evidence texts cover every item (0 items is unmeasurable, never a pass).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "spec_text": {"type": "string"},
+                "evidence": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["spec_text", "evidence"],
+        },
+    },
+    {
+        "name": "incierge_workspace_gc_plan",
+        "description": "Dry-run Workspace GC plan: finished git worktrees, orphan lock files and temporary build areas that could be reclaimed, and the live holders that protect the rest. Never deletes.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "repo": {"type": "string"},
+                "tmp_roots": {"type": "array", "items": {"type": "string"}},
+                "min_age": {"type": "string", "default": "6h"},
+            },
+        },
+    },
+    {
+        "name": "incierge_falsify",
+        "description": "Falsification Probe: static = find checks that cannot fail in Python test / checker files; mutate = run a bounded mutation run of one target file against a test command in an isolated copy. Result carries the compact prescription; isError when not a pass (fail or unmeasurable).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["static", "mutate"]},
+                "path": {"type": "string", "description": "static: file or directory, relative to the repository root"},
+                "target": {"type": "string", "description": "mutate: the Python file to mutate"},
+                "test": {"type": "string", "description": "mutate: test command (exit 0 = pass); refused when the command sandbox blocks it"},
+                "max_mutants": {"type": "integer", "default": 20},
+                "seed": {"type": "integer", "default": 0},
+                "timeout": {"type": "number", "default": 120},
+            },
+            "required": ["action"],
+        },
+    },
 ]
+
+
+def _dispatch_falsify(repo_root: pathlib.Path, arguments: Dict[str, Any]) -> Dict[str, Any]:
+    """`incierge_falsify`: paths stay inside the repository; the mutate test command passes the command sandbox first."""
+    from incierge import falsify
+
+    def inside(rel: Any) -> Optional[str]:
+        p = (repo_root / str(rel or "")).resolve()
+        try:
+            p.relative_to(repo_root.resolve())
+        except ValueError:
+            return None
+        return str(p)
+
+    action = str(arguments.get("action") or "")
+    try:
+        if action == "static":
+            path = inside(arguments.get("path"))
+            doc = falsify.static_check(path) if path and arguments.get("path") else {
+                "action": "static", "path": str(arguments.get("path") or ""), "rc": 2, "result": "unmeasurable",
+                "files_scanned": 0, "findings": [], "why": "path is missing or outside the repository"}
+        elif action == "mutate":
+            target, test = inside(arguments.get("target")), str(arguments.get("test") or "")
+            sbx = evaluate_command(test) if test else None
+            if not target or not arguments.get("target") or not test or (sbx is not None and not sbx.allowed):
+                doc = {"action": "mutate", "target": str(arguments.get("target") or ""), "test": test, "max_mutants": 0,
+                       "seed": 0, "rc": 2, "result": "unmeasurable", "survivors": [],
+                       "why": "target or test missing, target outside the repository, or the command is blocked"}
+            else:
+                doc = falsify.mutate_check(target, test, max_mutants=int(arguments.get("max_mutants", 20)),
+                                           seed=int(arguments.get("seed", 0)), timeout=float(arguments.get("timeout", 120)))
+        else:
+            doc = {"action": "static", "path": "", "rc": 2, "result": "unmeasurable", "findings": [],
+                   "why": "action must be static or mutate"}
+    except (TypeError, ValueError) as exc:
+        doc = {"action": action or "static", "path": "", "rc": 2, "result": "unmeasurable", "findings": [],
+               "why": "bad argument (%s)" % type(exc).__name__}
+    doc = dict(doc, prescription=falsify.to_prescription(doc))
+    return {"isError": doc["rc"] != 0, "result": doc}
 
 
 def dispatch_guard_tool(
@@ -497,6 +605,18 @@ def dispatch_guard_tool(
             },
         }
 
+    if tool_name == "incierge_spine_project":
+        from incierge import spine
+
+        raw = arguments.get("paths") or []
+        try:
+            spine_file = repo_root / str(arguments.get("file") or spine.DEFAULT_FILE)
+            budget = arguments.get("budget", spine.DEFAULT_BUDGET)
+            proj = spine.project_file(spine_file, [str(p) for p in raw] if isinstance(raw, list) else [], budget, repo_root)
+        except spine.SpineUnmeasurable as exc:
+            proj = {"ok": False, "rc": 2, "action": "project", "reason": "unmeasurable", "detail": str(exc)[:200]}
+        return {"isError": not proj["ok"], "result": proj}
+
     if tool_name == "incierge_sandbox_evaluate":
         sbx = evaluate_command(str(arguments.get("command") or ""))
         return {
@@ -507,6 +627,37 @@ def dispatch_guard_tool(
                 "reason": sbx.reason,
             },
         }
+
+    if tool_name == "incierge_spec_coverage":
+        from incierge import spec_decomposer
+
+        ev = arguments.get("evidence")
+        ev = [e for e in ev if isinstance(e, str)] if isinstance(ev, list) else []
+        doc = spec_decomposer.coverage(str(arguments.get("spec_text") or ""), ev)
+        doc = dict(doc, prescription=spec_decomposer.prescription_for(doc, "SPEC.md", ["EVIDENCE"]))
+        return {"isError": doc["rc"] != 0, "result": doc}
+
+    if tool_name == "incierge_workspace_gc_plan":
+        from incierge.workspace_gc import parse_duration, run_check
+
+        try:
+            age = parse_duration(arguments.get("min_age") or "6h")
+            doc = run_check("plan", str(arguments.get("repo") or repo_root), [str(r) for r in arguments.get("tmp_roots") or []], age)
+        except ValueError as exc:
+            doc = {"action": "plan", "result": "unmeasurable", "rc": 2, "why": str(exc)}
+        return {"isError": doc["rc"] != 0, "result": doc}
+
+    if tool_name == "incierge_blind_check_verify":
+        from incierge.blind_check import verify_for_tool
+
+        iss = arguments.get("trusted_iss")
+        rep = verify_for_tool(str(repo_root), str(arguments.get("receipt") or ""), str(arguments.get("packet") or ""),
+                              str(arguments.get("hybrid_pub") or ""), str(arguments["jwks"]) if arguments.get("jwks") else None,
+                              [str(i) for i in iss] if isinstance(iss, list) else None)
+        return {"isError": rep["rc"] != 0, "result": rep}
+
+    if tool_name == "incierge_falsify":
+        return _dispatch_falsify(repo_root, arguments)
 
     raise KeyError(f"Unknown Guard MCP tool: {tool_name}")
 
@@ -534,7 +685,7 @@ def handle_guard_jsonrpc(repo_root: pathlib.Path, req: Any) -> Optional[Dict[str
             "result": {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "incierge-guard", "version": "0.4.2"},
+                "serverInfo": {"name": "incierge-guard", "version": "0.5.0"},
             },
         }
 
@@ -561,7 +712,7 @@ def handle_guard_jsonrpc(repo_root: pathlib.Path, req: Any) -> Optional[Dict[str
             return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": -32603, "message": str(exc)}}
 
         body = outcome["result"]
-        if outcome["isError"] and isinstance(body, dict):
+        if outcome["isError"] and isinstance(body, dict) and "prescription" not in body:
             # A refused call carries the compact prescription (<=300 tokens, structured fields only) next to the
             # full result, so an agent can act on it without reading the rest.
             from incierge.prescription import from_guard

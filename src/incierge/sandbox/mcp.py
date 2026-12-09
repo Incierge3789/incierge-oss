@@ -15,7 +15,7 @@ from incierge.sandbox.hook import PreToolInterceptor
 from incierge.sandbox.interceptor import evaluate_command
 
 SERVER_NAME = "incierge-sandbox"
-SERVER_VERSION = "0.4.2"
+SERVER_VERSION = "0.5.0"
 PROTOCOL_VERSION = "2024-11-05"
 
 TOOLS_METADATA: List[Dict[str, Any]] = [

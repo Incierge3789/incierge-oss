@@ -425,6 +425,18 @@ GUARD_TOOLS_SCHEMA: List[Dict[str, Any]] = [
             "required": ["command"],
         },
     },
+    {
+        "name": "incierge_workspace_gc_plan",
+        "description": "Dry-run Workspace GC plan: finished git worktrees, orphan lock files and temporary build areas that could be reclaimed, and the live holders that protect the rest. Never deletes.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "repo": {"type": "string"},
+                "tmp_roots": {"type": "array", "items": {"type": "string"}},
+                "min_age": {"type": "string", "default": "6h"},
+            },
+        },
+    },
 ]
 
 
@@ -507,6 +519,16 @@ def dispatch_guard_tool(
                 "reason": sbx.reason,
             },
         }
+
+    if tool_name == "incierge_workspace_gc_plan":
+        from incierge.workspace_gc import parse_duration, run_check
+
+        try:
+            age = parse_duration(arguments.get("min_age") or "6h")
+            doc = run_check("plan", str(arguments.get("repo") or repo_root), [str(r) for r in arguments.get("tmp_roots") or []], age)
+        except ValueError as exc:
+            doc = {"action": "plan", "result": "unmeasurable", "rc": 2, "why": str(exc)}
+        return {"isError": doc["rc"] != 0, "result": doc}
 
     raise KeyError(f"Unknown Guard MCP tool: {tool_name}")
 

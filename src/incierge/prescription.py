@@ -183,6 +183,10 @@ def from_guard(tool: str, arguments: Dict[str, Any], result: Dict[str, Any], is_
     if tool == "incierge_govern_tool_call":
         return make("fail", 1, "governed:%s" % (result.get("blocked_by") or "blocked"), repro, None,
                     "change the tool call so the named check passes, then retry")
+    if tool == "incierge_workspace_gc_plan":
+        from incierge.workspace_gc import from_workspace_gc
+
+        return from_workspace_gc(result)
     if tool == "incierge_evaluate_question":
         return make("fail", 1, "question:%s" % (result.get("matched") or "unnecessary_confirmation"), repro, None,
                     "state the decision and continue without asking")

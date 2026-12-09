@@ -454,6 +454,13 @@ def cmd_wag(args: argparse.Namespace) -> int:
     return wag.run_cli(args)
 
 
+def cmd_workspace_gc(args: argparse.Namespace) -> int:
+    """`workspace-gc plan|run`: rc 0 nothing to do / reclaimed, 1 something not reclaimed, 2 unmeasurable."""
+    from incierge import workspace_gc
+
+    return workspace_gc.run_cli(args)
+
+
 def _print_doc(doc: dict, as_json: bool) -> None:
     if as_json:
         print(json.dumps(doc, ensure_ascii=False, default=str))
@@ -688,6 +695,21 @@ def build_parser() -> argparse.ArgumentParser:
     p_wag.add_argument("--jwks", default=None, help="verify: local RFC 7517 jwks.json holding the trusted public keys")
     p_wag.add_argument("--trusted-iss", action="append", default=None, help="verify: an issuer to trust (repeatable, at least one)")
     p_wag.set_defaults(func=cmd_wag)
+
+    # workspace-gc
+    p_gc = subparsers.add_parser("workspace-gc", help="Workspace GC: reclaim finished worktrees, orphan locks and temporary build areas (never a live holder's)")
+    p_gc.add_argument("action", choices=["plan", "run"], help="plan lists what would be removed (never deletes); run removes it, largest first")
+    p_gc.add_argument("--repo", default=None, help="Git repository whose linked worktrees are candidates")
+    p_gc.add_argument("--tmp-root", action="append", default=None, help="Scratch directory to scan for pytest / cargo / *.tmp areas and lock files (repeatable)")
+    p_gc.add_argument("--min-age", default="6h", help="Minimum age of anything removed, like 6h / 30m / 2d (a bare number is hours)")
+    p_gc.add_argument("--if-needed", action="store_true", help="Act only when free space is under the waterline or has dropped by more than the drop threshold since the last run's sample")
+    p_gc.add_argument("--min-free-gb", type=float, default=10.0, help="Waterline in GiB of free space")
+    p_gc.add_argument("--min-free-pct", type=float, default=None, help="Waterline as a percentage of the filesystem")
+    p_gc.add_argument("--drop-gb", type=float, default=5.0, help="Free-space drop in GiB since the last sample that counts as needed")
+    p_gc.add_argument("--state", default=None, help="State file holding the last free-space sample (default: first --tmp-root, else the repository's git dir)")
+    p_gc.add_argument("--json", action="store_true", help="Output JSON")
+    p_gc.add_argument("--prescription", action="store_true", help="Print only the compact prescription JSON (<=300 tokens; see --schema)")
+    p_gc.set_defaults(func=cmd_workspace_gc)
 
     # quarantine
     p_qr = subparsers.add_parser("quarantine", help="Apply a patch in a throw-away worktree and run checks there (model-free)")

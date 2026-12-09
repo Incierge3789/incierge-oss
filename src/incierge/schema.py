@@ -36,6 +36,8 @@ EXIT_CODE_NOTES: Dict[str, Dict[str, str]] = {
     "broker": {},
     "wag": {"1": "fail: the assertion was rejected (bad signature, expired, wrong audience, unknown issuer or key, alg none)",
             "2": "unmeasurable: the key file, jwks or token could not be read, or a required argument is missing (never a pass)"},
+    "workspace-gc": {"1": "fail: something that should have been reclaimed was not (a removal failed), or free space is still under the waterline after a run",
+                     "2": "unmeasurable: the repository, a root or the disk could not be read, or nothing was named (never a pass)"},
 }
 
 _TEXT = {"type": "string", "contentMediaType": "text/plain", "description": "Human-readable lines on stdout."}
@@ -82,6 +84,14 @@ OUTPUTS: Dict[str, Dict[str, Any]] = {
     "wag": {"text": {"type": "string", "description": "issue: the compact JWT (or the form body with --form); jwks: the RFC 7517 document."},
             "json": _doc(["ok", "reason"], ok={"type": "boolean"}, reason={"type": "string"}, iss={"type": "string"}, sub={"type": "string"},
                          aud={}, kid={"type": "string"}, alg={"enum": ["EdDSA", "ES256"]}, jti={"type": "string"}, exp={"type": "integer"})},
+    "workspace-gc": {"text": _TEXT,
+                     "json": _doc(["action", "result", "rc", "candidates", "protected", "removed", "failed", "reclaimable_bytes", "reclaimed_bytes"],
+                                  action={"enum": ["plan", "run"]}, result={"enum": ["pass", "fail", "unmeasurable"]}, rc={"enum": [0, 1, 2]},
+                                  needed={"type": "boolean"}, reasons={"type": "array", "items": {"type": "string"}},
+                                  candidates={"type": "array", "items": {"type": "object"}}, protected={"type": "array", "items": {"type": "object"}},
+                                  removed={"type": "array", "items": {"type": "object"}}, failed={"type": "array", "items": {"type": "object"}},
+                                  reclaimable_bytes={"type": "integer"}, reclaimed_bytes={"type": "integer"}, why={"type": "string"}),
+                     "prescription": True},
     "sandbox": {"text": _TEXT, "json": _doc(["allowed", "reason"], allowed={"type": "boolean"}, reason={"type": "string"},
                                             violation_type={"type": ["string", "null"]})},
 }

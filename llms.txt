@@ -51,6 +51,8 @@ incierge install-hooks
 - [Public Evidence & Open-Core Reference](https://incierge.jp/oss/)
 - [Full Agent Reference (llms-full.txt)](https://incierge.jp/llms-full.txt)
 - [MCP Manifest](server.json)
+- [Agent skill (SKILL.md)](SKILL.md)
+- Machine-readable CLI: `uvx --from incierge incierge --schema` (input/output JSON Schema of every subcommand; exit codes 0 pass / 1 fail / 2 unmeasurable)
 - [PyPI (`incierge`)](https://pypi.org/project/incierge/)
 - [crates.io (`incierge-kernel`)](https://crates.io/crates/incierge-kernel)
 - [MCP Tutorial](docs/mcp_tutorial.md)

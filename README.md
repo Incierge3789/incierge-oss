@@ -64,7 +64,7 @@ See [`COMMERCIAL_BOUNDARY.md`](COMMERCIAL_BOUNDARY.md) for the licensing stateme
 
 ## What's in the box
 
-**An OS / runtime security toolkit (v0.4.1). The Python package has zero runtime dependencies; prebuilt PyPI wheels for macOS, Linux, and Windows bundle the native Rust `incierge-kernel` binary (`serde`, `serde_json`, `sha2`, `hmac`, `hex`), with an automatic pure-Python fallback.**
+**An OS / runtime security toolkit (v0.4.2). The Python package has zero runtime dependencies; prebuilt PyPI wheels for macOS, Linux, and Windows bundle the native Rust `incierge-kernel` binary (`serde`, `serde_json`, `sha2`, `hmac`, `hex`), with an automatic pure-Python fallback.**
 
 Machine-checked rules for autonomous software development workflows (`ask_human=false`: the agent is told not to ask for routine confirmation). Most checks are lexical or keyword rules, not semantic analysis; see the limits below. Everything is licensed under **Apache-2.0** (see [`COMMERCIAL_BOUNDARY.md`](COMMERCIAL_BOUNDARY.md)):
 - **6-Runner Terrain-First Capacity Router (`incierge router`)**: Plans parallel slices and cross-family reviewers across `claude`, `codex`, `cursor`, `agy`, `muse`, and `gemma`. Host RAM is read from the OS but available RAM is estimated as 65% of it, and the per-runner quota windows (`reset_at_epoch`) are a built-in table: nothing meters real usage. It prints a plan; it does not launch anything. The local runners are named `muse` and `gemma` and are left out of the plan unless you pass `--include-local`; that flag only marks them as available, it does not probe any server. The quota table is static: every call assumes zero usage and a window that resets 5 hours from now.
@@ -86,7 +86,7 @@ Install `incierge` from PyPI (requires Python 3.9+), or install from the git tag
 pip install incierge
 
 # Or install from a release tag / clone locally:
-pip install "git+https://github.com/Incierge3789/incierge-oss@v0.4.1"
+pip install "git+https://github.com/Incierge3789/incierge-oss@v0.4.2"
 git clone https://github.com/Incierge3789/incierge-oss.git
 cd incierge-oss
 ```

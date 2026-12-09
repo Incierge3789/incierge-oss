@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "incierge"
-version = "0.4.1"
+version = "0.4.2"
 description = "Lightweight process/worktree isolation, deterministic patch quarantine, model-free auto-rollback and offline cryptographic verification primitives (OS / runtime security toolkit)"
 readme = "README.md"
 requires-python = ">=3.9"
@@ -61,3 +61,6 @@ where = ["src"]
 [tool.pytest.ini_options]
 testpaths = ["tests", "scripts/tests"]
 pythonpath = ["src"]
+
+[tool.setuptools.package-data]
+incierge = ["SKILL.md", "schemas/*.json"]

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""incierge.cli — command-line interface for incierge (v0.4.1).
+"""incierge.cli — command-line interface for incierge (v0.4.2).
 
 CLI of the incierge Python package (no runtime dependencies):
 - `incierge init`: Scaffold a doctrine file (with `--full`: purpose file, conditions and observations ledgers)
@@ -375,6 +375,13 @@ def cmd_gate(args: argparse.Namespace) -> int:
                     target_files.append(pathlib.Path(root) / f)
 
     res = check_precommit(target_files)
+    # 0 pass / 1 a violation was found / 2 nothing could be measured (unmeasurable is never read as a pass)
+    rc = 0 if res["passed"] else (1 if res["violations"] else 2)
+    if args.prescription:
+        from incierge.prescription import from_gate
+
+        print(json.dumps(from_gate(res, args), separators=(",", ":")))
+        return rc
     if args.json:
         print(json.dumps(res, indent=2, ensure_ascii=False))
     else:
@@ -384,7 +391,7 @@ def cmd_gate(args: argparse.Namespace) -> int:
         for u in res["unmeasurable"]:
             print(f"  UNMEASURABLE: {u}", file=sys.stderr)
 
-    return 0 if res["passed"] else 1
+    return rc
 
 
 def cmd_adapter(args: argparse.Namespace) -> int:
@@ -458,6 +465,11 @@ def cmd_quarantine(args: argparse.Namespace) -> int:
         from incierge.oracles import oracle_stage as stage  # noqa: F811
     doc = quarantine_check(args.repo, patch=args.patch, rng=args.range, sha=args.sha, checks=args.check or [], stage=stage,
                            isolation=args.isolation)
+    if args.prescription:
+        from incierge.prescription import from_quarantine
+
+        print(json.dumps(from_quarantine(doc, args), separators=(",", ":")))
+        return int(doc["rc"])
     _print_doc(doc, args.json)
     return int(doc["rc"])
 
@@ -479,6 +491,11 @@ def cmd_rollback(args: argparse.Namespace) -> int:
         print("incierge rollback: --known-good REF is required", file=sys.stderr)
         return 2
     doc = rollback(args.repo, known_good=args.known_good, probe=args.probe, dry_run=args.dry_run)
+    if args.prescription:
+        from incierge.prescription import from_rollback
+
+        print(json.dumps(from_rollback(doc, args), separators=(",", ":")))
+        return int(doc["rc"])
     _print_doc(doc, args.json)
     return int(doc["rc"])
 
@@ -500,6 +517,25 @@ def cmd_slice(args: argparse.Namespace) -> int:
     return slice_main(argv)
 
 
+def _print_schema(rest: List[str]) -> int:
+    """`incierge --schema [SUBCOMMAND]`: rc 0 with the JSON Schema document on stdout; rc 2 for an unknown subcommand."""
+    from incierge.schema import build_schema
+
+    doc = build_schema(build_parser())
+    if len(rest) > 1:
+        print("incierge --schema: at most one subcommand name", file=sys.stderr)
+        return 2
+    if rest:
+        sub = doc["x-subcommands"].get(rest[0])
+        if sub is None:
+            print("incierge --schema: unknown subcommand %r (one of: %s)" % (rest[0], ", ".join(sorted(doc["x-subcommands"]))), file=sys.stderr)
+            return 2
+        doc = {"$schema": doc["$schema"], "$id": doc["$id"] + "#" + rest[0], "title": "incierge " + rest[0], "x-exit-codes": doc["x-exit-codes"],
+               "x-subcommand": sub, "$defs": doc["$defs"]}
+    print(json.dumps(doc, indent=2, ensure_ascii=False, sort_keys=False))
+    return 0
+
+
 def _ensure_utf8_stdio() -> None:
     for stream in (sys.stdout, sys.stderr):
         enc = getattr(stream, "encoding", None)
@@ -510,55 +546,8 @@ def _ensure_utf8_stdio() -> None:
                 pass
 
 
-def main(argv: Optional[List[str]] = None) -> int:
-    _ensure_utf8_stdio()
-    if argv is None:
-        argv = sys.argv[1:]
-
-    if argv and argv[0] == "sandbox":
-        if len(argv) > 1 and argv[1] == "mcp":
-            run_mcp_server()
-            return 0
-
-        cmd_args = []
-        sb_flags = []
-        i = 2 if len(argv) > 1 and argv[1] == "run" else 1
-        is_cmd = False
-        while i < len(argv):
-            arg = argv[i]
-            if not is_cmd and arg in ("--json", "-j"):
-                sb_flags.append(arg)
-                i += 1
-            elif not is_cmd and arg == "--cwd" and i + 1 < len(argv):
-                sb_flags.extend([arg, argv[i + 1]])
-                i += 2
-            elif not is_cmd and arg == "--":
-                is_cmd = True
-                i += 1
-            else:
-                is_cmd = True
-                cmd_args.append(arg)
-                i += 1
-
-        json_output = "--json" in sb_flags or "-j" in sb_flags
-        cwd = None
-        if "--cwd" in sb_flags:
-            idx = sb_flags.index("--cwd")
-            cwd = sb_flags[idx + 1]
-
-        command_str = " ".join(cmd_args)
-        decision = evaluate_command(command_str, cwd=cwd)
-        if json_output:
-            print(json.dumps(decision.to_dict(), indent=2, ensure_ascii=False))
-        else:
-            if decision.allowed:
-                print(f"[sandbox: ALLOW] {decision.reason}")
-            else:
-                print(f"[sandbox: BLOCK] {decision.reason}", file=sys.stderr)
-                if decision.violation_type:
-                    print(f"  violation_type: {decision.violation_type}", file=sys.stderr)
-        return 0 if decision.allowed else 2
-
+def build_parser() -> argparse.ArgumentParser:
+    """The one parser definition. `--schema` is generated from it, so the two cannot drift."""
     parser = argparse.ArgumentParser(
         prog="incierge",
         description="incierge — OS / runtime security toolkit (worktree isolation, patch quarantine, model-free rollback, offline verification)",
@@ -568,7 +557,17 @@ def main(argv: Optional[List[str]] = None) -> int:
         ),
     )
     parser.add_argument("--version", action="version", version=f"%(prog)s {__version__}")
+    parser.add_argument("--schema", action="store_true",
+                        help="Print one JSON Schema (draft 2020-12) for every subcommand's input and output plus the exit-code contract, then exit "
+                             "(`incierge --schema [SUBCOMMAND]`; takes no other argument)")
     subparsers = parser.add_subparsers(dest="subcommand", required=True)
+
+    # sandbox (handled before argparse in main(); declared here so --help and --schema describe it)
+    p_sbx = subparsers.add_parser("sandbox", help="Evaluate a command against Blocking Conditions 1-5 (`sandbox run -- CMD`; `sandbox mcp` runs the sandbox MCP server)")
+    p_sbx.add_argument("command", nargs="*", help="`run` or `mcp`, then the command to evaluate (use `--` before a command that starts with a dash)")
+    p_sbx.add_argument("--json", "-j", action="store_true", help="Output JSON")
+    p_sbx.add_argument("--cwd", default=None, help="Working directory the command is evaluated in")
+    p_sbx.set_defaults(func=None)
 
     # init
     p_init = subparsers.add_parser("init", help="Scaffold the doctrine file (and, with --full, purpose and ledgers) in a repo")
@@ -649,6 +648,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_gate = subparsers.add_parser("gate", help="Run Rule 5 pre-commit checks")
     p_gate.add_argument("files", nargs="*", help="Python files to check")
     p_gate.add_argument("--json", action="store_true", help="Output JSON summary")
+    p_gate.add_argument("--prescription", action="store_true", help="Print only the compact prescription JSON (<=300 tokens; see --schema)")
     p_gate.set_defaults(func=cmd_gate)
 
     # adapter
@@ -679,6 +679,7 @@ def main(argv: Optional[List[str]] = None) -> int:
                       help="OS isolation of the checks: auto (default, strongest probed), require (refuse unless isolated), off (env scrub only)")
     p_qr.add_argument("--oracles", action="store_true", help="Also run the declared deterministic oracles before vs after")
     p_qr.add_argument("--json", action="store_true", help="Output JSON")
+    p_qr.add_argument("--prescription", action="store_true", help="Print only the compact prescription JSON (<=300 tokens; see --schema)")
     p_qr.set_defaults(func=cmd_quarantine)
 
     # rollback
@@ -691,6 +692,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_rb.add_argument("--interval", type=float, default=60.0, help="watch: seconds between cycles")
     p_rb.add_argument("--max-cycles", type=int, default=None, help="watch: stop after this many cycles")
     p_rb.add_argument("--json", action="store_true", help="Output JSON")
+    p_rb.add_argument("--prescription", action="store_true", help="Print only the compact prescription JSON (<=300 tokens; see --schema)")
     p_rb.set_defaults(func=cmd_rollback)
 
     # slice
@@ -706,7 +708,61 @@ def main(argv: Optional[List[str]] = None) -> int:
     p_sl.add_argument("--land", action="store_true", help="Fast-forward the current branch when verified")
     p_sl.add_argument("--json", action="store_true", help="Output JSON")
     p_sl.set_defaults(func=cmd_slice)
+    return parser
 
+
+def main(argv: Optional[List[str]] = None) -> int:
+    _ensure_utf8_stdio()
+    if argv is None:
+        argv = sys.argv[1:]
+
+    if argv and argv[0] == "sandbox":
+        if len(argv) > 1 and argv[1] == "mcp":
+            run_mcp_server()
+            return 0
+
+        cmd_args = []
+        sb_flags = []
+        i = 2 if len(argv) > 1 and argv[1] == "run" else 1
+        is_cmd = False
+        while i < len(argv):
+            arg = argv[i]
+            if not is_cmd and arg in ("--json", "-j"):
+                sb_flags.append(arg)
+                i += 1
+            elif not is_cmd and arg == "--cwd" and i + 1 < len(argv):
+                sb_flags.extend([arg, argv[i + 1]])
+                i += 2
+            elif not is_cmd and arg == "--":
+                is_cmd = True
+                i += 1
+            else:
+                is_cmd = True
+                cmd_args.append(arg)
+                i += 1
+
+        json_output = "--json" in sb_flags or "-j" in sb_flags
+        cwd = None
+        if "--cwd" in sb_flags:
+            idx = sb_flags.index("--cwd")
+            cwd = sb_flags[idx + 1]
+
+        command_str = " ".join(cmd_args)
+        decision = evaluate_command(command_str, cwd=cwd)
+        if json_output:
+            print(json.dumps(decision.to_dict(), indent=2, ensure_ascii=False))
+        else:
+            if decision.allowed:
+                print(f"[sandbox: ALLOW] {decision.reason}")
+            else:
+                print(f"[sandbox: BLOCK] {decision.reason}", file=sys.stderr)
+                if decision.violation_type:
+                    print(f"  violation_type: {decision.violation_type}", file=sys.stderr)
+        return 0 if decision.allowed else 2
+
+    if argv and argv[0] == "--schema":
+        return _print_schema(argv[1:])
+    parser = build_parser()
     args = parser.parse_args(argv)
     try:
         return args.func(args)

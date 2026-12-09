@@ -534,7 +534,7 @@ def handle_guard_jsonrpc(repo_root: pathlib.Path, req: Any) -> Optional[Dict[str
             "result": {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "incierge-guard", "version": "0.4.1"},
+                "serverInfo": {"name": "incierge-guard", "version": "0.4.2"},
             },
         }
 
@@ -560,11 +560,18 @@ def handle_guard_jsonrpc(repo_root: pathlib.Path, req: Any) -> Optional[Dict[str
         except Exception as exc:  # noqa: BLE001
             return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": -32603, "message": str(exc)}}
 
+        body = outcome["result"]
+        if outcome["isError"] and isinstance(body, dict):
+            # A refused call carries the compact prescription (<=300 tokens, structured fields only) next to the
+            # full result, so an agent can act on it without reading the rest.
+            from incierge.prescription import from_guard
+
+            body = dict(body, prescription=from_guard(name, args, body, True))
         return {
             "jsonrpc": "2.0",
             "id": msg_id,
             "result": {
-                "content": [{"type": "text", "text": json.dumps(outcome["result"], ensure_ascii=False)}],
+                "content": [{"type": "text", "text": json.dumps(body, ensure_ascii=False)}],
                 "isError": bool(outcome["isError"]),
             },
         }

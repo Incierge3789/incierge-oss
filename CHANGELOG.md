@@ -6,6 +6,29 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Until 1
 a minor version may contain breaking changes; they are listed under **Changed** or
 **Removed** with the migration step.
 
+## [0.4.2] - 2026-12-09
+
+Agent-facing surface: a machine-readable schema for the CLI, a compact prescription for failed checks, a bundled skill
+file and a Remote MCP endpoint in the registry manifest. One exit-code change in `gate` (see **Changed**).
+
+### Added
+- `incierge --schema [SUBCOMMAND]`: prints one JSON Schema (draft 2020-12) covering every subcommand's input and output
+  and the exit-code contract. It is generated from the same argparse definition the CLI runs on, so the two cannot drift.
+  An unknown subcommand name exits 2.
+- `--prescription` on `gate`, `quarantine check` and `rollback`: prints only a compact JSON prescription (at most 300
+  tokens, structured fields only, schema `schemas/prescription.schema.json`) for the failed check, and keeps the
+  command's normal exit code. A refused `guard-mcp` tool call now carries the same prescription in the `prescription`
+  field of its result.
+- `SKILL.md` (repository root and bundled in the package): an agent skill file describing when and how to call incierge.
+- `server.json`: a Remote MCP endpoint (`https://incierge.jp/mcp`, streamable-http) next to the PyPI stdio package; the
+  manifest is registry-valid and its version fields match the release.
+
+### Changed
+- **`incierge gate` now exits 2, not 1, when it cannot measure.** Exit codes are 0 = passed, 1 = a violation was found,
+  2 = nothing could be measured (previously both cases exited 1). An unmeasurable result is never read as a pass.
+  Callers that treat any non-zero exit as failure are unaffected; callers that match exit code 1 exactly must also
+  handle 2.
+
 ## [0.4.1] - 2026-12-05
 
 Conformance evidence for the signature primitives, a side-by-side isolation comparison, English-only public text and

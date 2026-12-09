@@ -6,7 +6,7 @@ Covers all 6 full-edition autonomous subsystems with explicit positive and negat
 1. `incierge.capacity.router` (6-runner terrain-first router & cross-family Fan-In)
 2. `incierge.review.contract` (3-bucket budget, 3-round cap, pair catch-up, non-consuming handshake failures)
 3. `incierge.harness.hook_chain` & `installer` (venv stripping, PreToolUse fail-closed, 4-client hook wiring)
-4. `incierge.guard.mcp_server` (12-tool Guard MCP JSON-RPC 2.0, hash-chained decision ledger, question gate)
+4. `incierge.guard.mcp_server` (12-tool Guard MCP JSON-RPC 2.0, hash-chained approval record, question gate)
 5. `incierge.loop.engine` (`diff_compute`, HMAC `SliceDispatchToken`, `Scout -> Build`, `post_merge_gate`, `mahoraga_scan`)
 6. `incierge.kernel.bridge` & `LocalOpenAIAdapter`
 """

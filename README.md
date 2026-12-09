@@ -267,7 +267,7 @@ make check
 | `src/incierge/capacity/` | 6-runner capacity planner and cross-family Fan-In reviewer selector |
 | `src/incierge/review/` | Cross-Review admission check: 3-bucket budget, timeout floor, and 3-round cap |
 | `src/incierge/harness/` | Runtime hook chain dispatcher, hook runner, and 4-client hook/MCP installer |
-| `src/incierge/guard/` | 12 guard tools behind a stdio JSON-RPC 2.0 adapter, and the hash-chained `decision_log.jsonl` log |
+| `src/incierge/guard/` | 12 guard tools behind a stdio JSON-RPC 2.0 adapter, and the hash-chained approval record file |
 | `src/incierge/loop/` | Desired-state loop (`diff`, `authorize`, `dispatch`, `mahoraga-scan` (alias `defect-scan`), `verify-class`; `post_merge_gate` as a library function) |
 | `crates/incierge-kernel/` + `src/incierge/kernel/` | Optional native Rust kernel workspace (crates: serde, serde_json, sha2, hmac, hex) with a Python stdlib fallback |
 | `src/incierge/sandbox/` | Command sandbox engine, wrapper peeling tokenizer, and interceptor for Blocking Conditions 1-5 |

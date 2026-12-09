@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""incierge.guard — 12-Tool Guard MCP Server & Corrigibility Decision Ledger."""
+"""incierge.guard — 12-Tool Guard MCP Server & hash-chained approval record."""
 from incierge.guard.mcp_server import (
     ALLOWED_HUMAN_NOTIFICATION_CONDITIONS,
     PROTECTED_PATH_PREFIXES,

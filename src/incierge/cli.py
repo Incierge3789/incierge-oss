@@ -461,6 +461,13 @@ def cmd_spec(args: argparse.Namespace) -> int:
     return spec_decomposer.run_cli(args)
 
 
+def cmd_spine(args: argparse.Namespace) -> int:
+    """`spine append|verify|project`: rc 0 pass, 1 the chain is tampered (or an assertion was rejected), 2 unmeasurable."""
+    from incierge import spine
+
+    return spine.run_cli(args)
+
+
 def _print_doc(doc: dict, as_json: bool) -> None:
     if as_json:
         print(json.dumps(doc, ensure_ascii=False, default=str))
@@ -705,6 +712,28 @@ def build_parser() -> argparse.ArgumentParser:
     p_spec.add_argument("--json", action="store_true", help="Print the JSON document (decompose always does)")
     p_spec.add_argument("--prescription", action="store_true", help="Print only the compact prescription JSON (<=300 tokens; see --schema)")
     p_spec.set_defaults(func=cmd_spec)
+
+    # spine
+    p_sp = subparsers.add_parser("spine", help="Scoped State Spine: a hash-chained record of rejected hypotheses, verified conditions and failure patterns, projected per changed path")
+    p_sp.add_argument("action", choices=["append", "verify", "project"])
+    p_sp.add_argument("--repo", default=".", help="Repository root (default: .); the default spine file is REPO/.incierge/spine.jsonl")
+    p_sp.add_argument("--file", default=None, help="The spine file (default: .incierge/spine.jsonl under --repo)")
+    p_sp.add_argument("--kind", choices=["rejected", "verified", "failure"], default=None, help="append: the kind of fact")
+    p_sp.add_argument("--text", default=None, help="append: the fact, one line (why it was rejected / what was verified / the failure pattern)")
+    p_sp.add_argument("--paths", default=None, help="append: repo-relative paths of the fact; project: the changed paths (comma-separated)")
+    p_sp.add_argument("--cmd", default=None, help="append (verified): the check command that was run")
+    p_sp.add_argument("--rc", type=int, default=None, help="append (verified): the rc of that command, 0..255")
+    p_sp.add_argument("--signature", default=None, help="append (failure): the failure signature")
+    p_sp.add_argument("--ts", default=None, help="append: timestamp to record (default: now, UTC)")
+    p_sp.add_argument("--token-file", default=None, help="append: file holding a workload assertion; its iss / sub / kid are recorded after local verification")
+    p_sp.add_argument("--jwks", default=None, help="append: local RFC 7517 jwks.json for the assertion")
+    p_sp.add_argument("--aud", default=None, help="append: the audience this verifier is, for the assertion")
+    p_sp.add_argument("--trusted-iss", action="append", default=None, help="append: an issuer to trust for the assertion (repeatable)")
+    p_sp.add_argument("--budget", type=int, default=300, help="project: token budget, ceil(len(compact JSON) / 3) (default 300)")
+    p_sp.add_argument("--expect-head", default=None, help="verify: the head hash the chain must end at (detects a cut-off tail)")
+    p_sp.add_argument("--json", action="store_true", help="Print the result document as JSON")
+    p_sp.add_argument("--prescription", action="store_true", help="Print only the compact prescription JSON (<=300 tokens; see --schema)")
+    p_sp.set_defaults(func=cmd_spine)
 
     # quarantine
     p_qr = subparsers.add_parser("quarantine", help="Apply a patch in a throw-away worktree and run checks there (model-free)")

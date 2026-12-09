@@ -417,6 +417,19 @@ GUARD_TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "incierge_spine_project",
+        "description": "Read-only: verify the Scoped State Spine hash chain (.incierge/spine.jsonl) and return the minimal rejected / failure / verified rows relevant to the changed paths, within a token budget. A tampered chain returns no rows.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "paths": {"type": "array", "items": {"type": "string"}},
+                "budget": {"type": "integer", "default": 300},
+                "file": {"type": "string", "description": "Spine file, relative to the repository (default .incierge/spine.jsonl)"},
+            },
+            "required": ["paths"],
+        },
+    },
+    {
         "name": "incierge_sandbox_evaluate",
         "description": "Evaluate a shell command against Blocking Conditions 1-5 (lexical command sandbox).",
         "inputSchema": {
@@ -508,6 +521,18 @@ def dispatch_guard_tool(
                 "reason": dec.reason,
             },
         }
+
+    if tool_name == "incierge_spine_project":
+        from incierge import spine
+
+        raw = arguments.get("paths") or []
+        try:
+            spine_file = repo_root / str(arguments.get("file") or spine.DEFAULT_FILE)
+            budget = arguments.get("budget", spine.DEFAULT_BUDGET)
+            proj = spine.project_file(spine_file, [str(p) for p in raw] if isinstance(raw, list) else [], budget, repo_root)
+        except spine.SpineUnmeasurable as exc:
+            proj = {"ok": False, "rc": 2, "action": "project", "reason": "unmeasurable", "detail": str(exc)[:200]}
+        return {"isError": not proj["ok"], "result": proj}
 
     if tool_name == "incierge_sandbox_evaluate":
         sbx = evaluate_command(str(arguments.get("command") or ""))

@@ -42,6 +42,9 @@ EXIT_CODE_NOTES: Dict[str, Dict[str, str]] = {
              "2": "unmeasurable: the spec or an evidence file is unreadable or empty, or the spec yields no item (0 items is never a pass)"},
     "workspace-gc": {"1": "fail: something that should have been reclaimed was not (a removal failed), or free space is still under the waterline after a run",
                      "2": "unmeasurable: the repository, a root or the disk could not be read, or nothing was named (never a pass)"},
+    "blind-check": {"0": "pass: the packet verdict is pass (pack / sign), or the receipt is valid and its verdict is pass (verify)",
+                    "1": "fail: the verdict is fail, the assertion was rejected, or verify found a tampered / mismatched receipt or packet or a bad signature half",
+                    "2": "unmeasurable: an input is unreadable, empty or malformed, 0 acceptance items, an empty diff or a probe rc 2 (never a pass)"},
 }
 
 _TEXT = {"type": "string", "contentMediaType": "text/plain", "description": "Human-readable lines on stdout."}
@@ -110,6 +113,14 @@ OUTPUTS: Dict[str, Dict[str, Any]] = {
                                   removed={"type": "array", "items": {"type": "object"}}, failed={"type": "array", "items": {"type": "object"}},
                                   reclaimable_bytes={"type": "integer"}, reclaimed_bytes={"type": "integer"}, why={"type": "string"}),
                      "prescription": True},
+    "blind-check": {"text": _TEXT,
+                    "json": _doc(["action", "result", "rc", "reason"], action={"enum": ["keygen", "pack", "sign", "verify"]},
+                                 result={"enum": ["pass", "fail", "unmeasurable"]}, rc={"enum": [0, 1, 2]}, reason={"type": "string"},
+                                 verdict={"enum": ["pass", "fail", "unmeasurable"]}, packet_digest={"type": "string"},
+                                 dropped_keys={"type": "array", "items": {"type": "string"}},
+                                 uncovered={"type": "array", "items": {"type": "string"}}, checks={"type": "object"},
+                                 components={"type": "object"}, provenance={"type": "object"}, detail={"type": "string"}),
+                    "prescription": True},
     "sandbox": {"text": _TEXT, "json": _doc(["allowed", "reason"], allowed={"type": "boolean"}, reason={"type": "string"},
                                             violation_type={"type": ["string", "null"]})},
 }

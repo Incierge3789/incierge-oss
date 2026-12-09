@@ -430,6 +430,21 @@ GUARD_TOOLS_SCHEMA: List[Dict[str, Any]] = [
         },
     },
     {
+        "name": "incierge_blind_check_verify",
+        "description": "Blind Diff Check, offline: verify a signed receipt against its blind packet (digest, recomputed verdict, both hybrid ML-DSA + Ed25519 signature halves, optional provenance against a trusted JWKS). Paths are relative to the repo root.",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "receipt": {"type": "string"},
+                "packet": {"type": "string"},
+                "hybrid_pub": {"type": "string"},
+                "jwks": {"type": "string"},
+                "trusted_iss": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["receipt", "packet", "hybrid_pub"],
+        },
+    },
+    {
         "name": "incierge_sandbox_evaluate",
         "description": "Evaluate a shell command against Blocking Conditions 1-5 (lexical command sandbox).",
         "inputSchema": {
@@ -575,6 +590,15 @@ def dispatch_guard_tool(
         except ValueError as exc:
             doc = {"action": "plan", "result": "unmeasurable", "rc": 2, "why": str(exc)}
         return {"isError": doc["rc"] != 0, "result": doc}
+
+    if tool_name == "incierge_blind_check_verify":
+        from incierge.blind_check import verify_for_tool
+
+        iss = arguments.get("trusted_iss")
+        rep = verify_for_tool(str(repo_root), str(arguments.get("receipt") or ""), str(arguments.get("packet") or ""),
+                              str(arguments.get("hybrid_pub") or ""), str(arguments["jwks"]) if arguments.get("jwks") else None,
+                              [str(i) for i in iss] if isinstance(iss, list) else None)
+        return {"isError": rep["rc"] != 0, "result": rep}
 
     raise KeyError(f"Unknown Guard MCP tool: {tool_name}")
 

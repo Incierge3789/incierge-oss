@@ -425,6 +425,18 @@ GUARD_TOOLS_SCHEMA: List[Dict[str, Any]] = [
             "required": ["command"],
         },
     },
+    {
+        "name": "incierge_spec_coverage",
+        "description": "Full-Item Coverage Check: decompose a Markdown spec into requirement / acceptance items and check that evidence texts cover every item (0 items is unmeasurable, never a pass).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "spec_text": {"type": "string"},
+                "evidence": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["spec_text", "evidence"],
+        },
+    },
 ]
 
 
@@ -508,6 +520,15 @@ def dispatch_guard_tool(
             },
         }
 
+    if tool_name == "incierge_spec_coverage":
+        from incierge import spec_decomposer
+
+        ev = arguments.get("evidence")
+        ev = [e for e in ev if isinstance(e, str)] if isinstance(ev, list) else []
+        doc = spec_decomposer.coverage(str(arguments.get("spec_text") or ""), ev)
+        doc = dict(doc, prescription=spec_decomposer.prescription_for(doc, "SPEC.md", ["EVIDENCE"]))
+        return {"isError": doc["rc"] != 0, "result": doc}
+
     raise KeyError(f"Unknown Guard MCP tool: {tool_name}")
 
 
@@ -561,7 +582,7 @@ def handle_guard_jsonrpc(repo_root: pathlib.Path, req: Any) -> Optional[Dict[str
             return {"jsonrpc": "2.0", "id": msg_id, "error": {"code": -32603, "message": str(exc)}}
 
         body = outcome["result"]
-        if outcome["isError"] and isinstance(body, dict):
+        if outcome["isError"] and isinstance(body, dict) and "prescription" not in body:
             # A refused call carries the compact prescription (<=300 tokens, structured fields only) next to the
             # full result, so an agent can act on it without reading the rest.
             from incierge.prescription import from_guard

@@ -36,6 +36,8 @@ EXIT_CODE_NOTES: Dict[str, Dict[str, str]] = {
     "broker": {},
     "wag": {"1": "fail: the assertion was rejected (bad signature, expired, wrong audience, unknown issuer or key, alg none)",
             "2": "unmeasurable: the key file, jwks or token could not be read, or a required argument is missing (never a pass)"},
+    "spec": {"1": "fail: a requirement or acceptance item has no evidence (the uncovered ids are listed)",
+             "2": "unmeasurable: the spec or an evidence file is unreadable or empty, or the spec yields no item (0 items is never a pass)"},
 }
 
 _TEXT = {"type": "string", "contentMediaType": "text/plain", "description": "Human-readable lines on stdout."}
@@ -82,6 +84,12 @@ OUTPUTS: Dict[str, Dict[str, Any]] = {
     "wag": {"text": {"type": "string", "description": "issue: the compact JWT (or the form body with --form); jwks: the RFC 7517 document."},
             "json": _doc(["ok", "reason"], ok={"type": "boolean"}, reason={"type": "string"}, iss={"type": "string"}, sub={"type": "string"},
                          aud={}, kid={"type": "string"}, alg={"enum": ["EdDSA", "ES256"]}, jti={"type": "string"}, exp={"type": "integer"})},
+    "spec": {"text": {"type": "string", "description": "decompose: the item list as JSON; coverage: one summary line and one line per uncovered item."},
+             "json": _doc(["schema", "result", "rc"], schema={"const": "incierge.spec.v1"}, result={"enum": ["pass", "fail", "unmeasurable"]},
+                          rc={"enum": [0, 1, 2]}, why={"type": "string"}, items={"type": ["array", "integer"]},
+                          counts={"type": "object"}, covered={"type": "array", "items": {"type": "object"}},
+                          uncovered={"type": "array", "items": {"type": "object"}}),
+             "prescription": True},
     "sandbox": {"text": _TEXT, "json": _doc(["allowed", "reason"], allowed={"type": "boolean"}, reason={"type": "string"},
                                             violation_type={"type": ["string", "null"]})},
 }

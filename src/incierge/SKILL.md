@@ -93,8 +93,9 @@ A local stdio MCP server (JSON-RPC 2.0, seven tools) that checks edits and shell
 {"mcpServers": {"incierge-guard": {"command": "uvx", "args": ["--from", "incierge", "incierge", "guard-mcp"]}}}
 ```
 
-Wire it into Claude Code, Cursor, Codex and Antigravity in one command (writes hook scripts and MCP config in the
-repo; `--dry-run` lists the files first):
+Wire it into Claude Code, Cursor, Codex and Antigravity in one command (writes hook scripts, the MCP config and this
+skill file in the repo: `.claude/skills/incierge/SKILL.md` and `.agents/skills/incierge/SKILL.md`; an edited skill
+file is kept; `--dry-run` lists the files first):
 
 ```bash
 uvx --from incierge incierge install-hooks --dry-run

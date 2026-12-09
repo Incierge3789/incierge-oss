@@ -17,7 +17,7 @@ incierge quarantine check --repo . --sha HEAD --check "pytest -q" --oracles
 # 2. Model-free rollback to a known-good commit when a probe fails
 incierge rollback --repo . --known-good HEAD~1 --probe "pytest -q"
 
-# 3. Evaluate shell commands against the 7 Blocking Conditions
+# 3. Check a shell command against the fixed command-risk rules before it runs
 incierge sandbox run -- "git status --short"
 
 # 4. Wire hooks & Guard MCP into Claude Code, Cursor, Codex, and Antigravity
@@ -38,13 +38,13 @@ incierge install-hooks
 ```
 
 ### Exposed MCP Tools (7)
-- `incierge_check_edit_safety`: Verify protected paths (`policy/*`, `adr/*`, `LICENSE`, etc.) carry a logged prior decision before editing.
-- `incierge_record_decision`: Append a SHA-256 hash-chained decision entry to `docs/decision_log.jsonl`.
+- `incierge_check_edit_safety`: Verify that a protected path (for example `LICENSE`) has a recorded prior approval before editing.
+- `incierge_record_decision`: Append a SHA-256 hash-chained approval entry to the local record file.
 - `incierge_precommit_check`: Run deterministic pre-commit checks over staged files.
-- `incierge_evaluate_question`: Detect unnecessary routine confirmation prompts under `ask_human=false`.
-- `incierge_evaluate_zero_touch_gate`: Evaluate whether an operation requires human authorization or proceeds autonomously.
-- `incierge_govern_tool_call`: Pre-execution governance check for agent tool calls.
-- `incierge_sandbox_evaluate`: Lexical and structural command evaluation against the 7 Blocking Conditions.
+- `incierge_evaluate_question`: Detect unnecessary routine confirmation prompts.
+- `incierge_evaluate_zero_touch_gate`: Evaluate whether an operation needs a human step or proceeds autonomously.
+- `incierge_govern_tool_call`: Pre-execution check for agent tool calls.
+- `incierge_sandbox_evaluate`: Lexical and structural command evaluation against the fixed command-risk rules.
 
 ## Canonical Links
 

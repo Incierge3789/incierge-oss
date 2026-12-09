@@ -9,6 +9,10 @@ config files are merged into, never overwritten):
   File edits made through Cursor's edit tools are not seen by the hook.
 - Codex (`.codex/config.toml`): Guard MCP config only, no hooks
 - Antigravity (`.agents/mcp_config.json`): Guard MCP config only, no hooks
+
+The packaged SKILL.md is wired in as an agent skill in the same command: `.claude/skills/incierge/SKILL.md` for
+Claude Code, `.agents/skills/incierge/SKILL.md` (the shared agent skill directory) for Cursor, Codex and Antigravity.
+A skill file the user changed is kept; an identical one is left as it is.
 """
 from __future__ import annotations
 
@@ -98,6 +102,36 @@ def _merge_json_config(path: Path, additions: Dict[str, Any]) -> None:
     merge(existing, additions)
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(existing, indent=2) + "\n", encoding="utf-8")
+
+
+_SKILL_SRC = Path(__file__).resolve().parents[1] / "SKILL.md"   # built at import: os.name may be patched later
+SKILL_DIRS = {"claude": ".claude/skills/incierge", "cursor": ".agents/skills/incierge", "codex": ".agents/skills/incierge",
+              "antigravity": ".agents/skills/incierge"}
+
+
+def _wire_skill(root: Path, selected: Sequence[str], dry_run: bool) -> List[Dict[str, str]]:
+    """Copy the packaged SKILL.md into the skill directory of each selected client; never overwrite a different file."""
+    try:
+        body = _SKILL_SRC.read_text(encoding="utf-8")
+    except OSError as exc:
+        print(f"incierge install-hooks: packaged SKILL.md unreadable ({type(exc).__name__}); skill not wired", file=sys.stderr)
+        body = ""
+    out: List[Dict[str, str]] = []
+    for rel in sorted({SKILL_DIRS[t] for t in selected}):
+        dest = root / rel / "SKILL.md"
+        shown = str(dest.relative_to(root)).replace(os.sep, "/")
+        if not body:
+            out.append({"path": shown, "status": "unreadable"})
+        elif dest.is_file() and dest.read_text(encoding="utf-8") != body:
+            out.append({"path": shown, "status": "kept_edited"})
+        elif dest.is_file():
+            out.append({"path": shown, "status": "unchanged"})
+        else:
+            if not dry_run:
+                dest.parent.mkdir(parents=True, exist_ok=True)
+                dest.write_text(body, encoding="utf-8")
+            out.append({"path": shown, "status": "dry_run" if dry_run else "written"})
+    return out
 
 
 def install_client_hooks(
@@ -225,9 +259,13 @@ def install_client_hooks(
             _merge_json_config(agy_mcp_path, {"mcpServers": {"incierge-guard": mcp_server_entry}})
         written_files.append(str(agy_mcp_path.relative_to(root)))
 
+    skills = _wire_skill(root, selected, dry_run)
+    written_files.extend(sk["path"] for sk in skills if sk["status"] != "unreadable")
+
     return {
         "repo_root": str(root),
         "targets": selected,
         "dry_run": dry_run,
         "written_files": written_files,
+        "skills": skills,
     }

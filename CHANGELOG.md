@@ -6,6 +6,16 @@ project uses [Semantic Versioning](https://semver.org/spec/v2.0.0.html). Until 1
 a minor version may contain breaking changes; they are listed under **Changed** or
 **Removed** with the migration step.
 
+## [Unreleased]
+
+### Added
+- `incierge install-hooks` also installs the bundled `SKILL.md` as an agent skill: `.claude/skills/incierge/SKILL.md` for
+  Claude Code and `.agents/skills/incierge/SKILL.md` for Cursor, Codex and Antigravity. A skill file you edited is kept; the result lists
+  every skill path with its status (`written`, `unchanged`, `kept_edited`, `dry_run`, `unreadable`).
+
+### Changed
+- `llms.txt` describes the tools in developer-runtime words only.
+
 ## [0.4.2] - 2026-12-09
 
 Agent-facing surface: a machine-readable schema for the CLI, a compact prescription for failed checks, a bundled skill

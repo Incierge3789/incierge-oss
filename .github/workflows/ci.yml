@@ -65,6 +65,42 @@ jobs:
         run: |
           python3 -m twine check dist/*
 
+  macos:
+    name: macOS Gates (Python ${{ matrix.python-version }})
+    runs-on: macos-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        python-version: ["3.12"]
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python ${{ matrix.python-version }}
+        uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+
+      - name: Initialize repository test configuration
+        run: |
+          make setup
+
+      - name: "Gate 1: Rule 5 Tautological Control Validation"
+        run: |
+          python3 scripts/tautological_control_gate.py
+
+      - name: "Gate 2: Forensic Secrecy & IP Boundary Scan"
+        run: |
+          python3 scripts/scan_forensic.py --all
+
+      - name: "Gate 3: Cleanroom Zero-Dependency Audit"
+        run: |
+          python3 -m unittest tests/test_cleanroom.py
+
+      - name: "Gate 4: Comprehensive Test Suite Discovery"
+        run: |
+          python3 scripts/run_tests.py
+
   windows-native:
     name: Windows Native Suite & Rust Wheel Smoke Test
     runs-on: windows-latest

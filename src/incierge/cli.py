@@ -482,6 +482,13 @@ def cmd_blind_check(args: argparse.Namespace) -> int:
     return blind_check.run_cli(args)
 
 
+def cmd_falsify(args: argparse.Namespace) -> int:
+    """`falsify static|mutate`: rc 0 falsifiable, 1 a non-falsifiable check / surviving mutant, 2 unmeasurable."""
+    from incierge import falsify
+
+    return falsify.run_cli(args)
+
+
 def _print_doc(doc: dict, as_json: bool) -> None:
     if as_json:
         print(json.dumps(doc, ensure_ascii=False, default=str))
@@ -789,6 +796,19 @@ def build_parser() -> argparse.ArgumentParser:
     p_bc.add_argument("--json", action="store_true", help="Print the result as one JSON document (see --schema)")
     p_bc.add_argument("--prescription", action="store_true", help="Print only the compact prescription JSON (<=300 tokens; see --schema)")
     p_bc.set_defaults(func=cmd_blind_check)
+
+    # falsify
+    p_fa = subparsers.add_parser("falsify", help="Falsification Probe: find checks that cannot fail (static) and mutants no test notices (mutate)")
+    p_fa.add_argument("action", choices=["static", "mutate"])
+    p_fa.add_argument("--path", default=None, help="static: a Python test / checker file or a directory of them")
+    p_fa.add_argument("--target", default=None, help="mutate: the Python file whose decision points are mutated")
+    p_fa.add_argument("--test", default=None, help="mutate: the test command (exit 0 = pass), run in an isolated copy; no shell")
+    p_fa.add_argument("--max-mutants", type=int, default=20, help="mutate: at most this many mutants (1..500)")
+    p_fa.add_argument("--seed", type=int, default=0, help="mutate: seed of the deterministic mutant selection")
+    p_fa.add_argument("--timeout", type=float, default=120.0, help="mutate: seconds allowed per test run")
+    p_fa.add_argument("--json", action="store_true", help="Output JSON")
+    p_fa.add_argument("--prescription", action="store_true", help="Print only the compact prescription JSON (<=300 tokens; see --schema)")
+    p_fa.set_defaults(func=cmd_falsify)
 
     # quarantine
     p_qr = subparsers.add_parser("quarantine", help="Apply a patch in a throw-away worktree and run checks there (model-free)")

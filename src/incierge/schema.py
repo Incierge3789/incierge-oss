@@ -45,6 +45,8 @@ EXIT_CODE_NOTES: Dict[str, Dict[str, str]] = {
     "blind-check": {"0": "pass: the packet verdict is pass (pack / sign), or the receipt is valid and its verdict is pass (verify)",
                     "1": "fail: the verdict is fail, the assertion was rejected, or verify found a tampered / mismatched receipt or packet or a bad signature half",
                     "2": "unmeasurable: an input is unreadable, empty or malformed, 0 acceptance items, an empty diff or a probe rc 2 (never a pass)"},
+    "falsify": {"1": "fail: a check that cannot fail was found (static), or a mutant survived the test run (mutate)",
+                "2": "unmeasurable: nothing readable was scanned (0 files / 0 checks), the baseline test run fails, there is no mutable site, or the run could not start (never a pass)"},
 }
 
 _TEXT = {"type": "string", "contentMediaType": "text/plain", "description": "Human-readable lines on stdout."}
@@ -121,6 +123,20 @@ OUTPUTS: Dict[str, Dict[str, Any]] = {
                                  uncovered={"type": "array", "items": {"type": "string"}}, checks={"type": "object"},
                                  components={"type": "object"}, provenance={"type": "object"}, detail={"type": "string"}),
                     "prescription": True},
+    "falsify": {"text": _TEXT,
+                "json": _doc(["action", "rc", "result", "why"], action={"enum": ["static", "mutate"]}, rc={"enum": [0, 1, 2]},
+                             result={"enum": ["pass", "fail", "unmeasurable"]}, why={"type": "string"},
+                             files_scanned={"type": "integer"}, units={"type": "integer"}, finding_count={"type": "integer"},
+                             findings={"type": "array", "items": _doc(["rule", "file", "line", "text"], rule={"type": "string"},
+                                                                      file={"type": "string"}, line={"type": "integer"}, text={"type": "string"})},
+                             unparseable={"type": "array", "items": {"type": "string"}},
+                             isolation={"enum": ["worktree", "copy", ""]}, baseline={"type": "string"}, total={"type": "integer"},
+                             killed={"type": "integer"}, survived={"type": "integer"}, errors={"type": "integer"},
+                             mutants={"type": "array", "items": _doc(["id", "line", "op", "status"], id={"type": "integer"}, line={"type": "integer"},
+                                                                     op={"type": "string"}, detail={"type": "string"},
+                                                                     status={"enum": ["killed", "survived", "error"]})},
+                             survivors={"type": "array", "items": {"type": "string"}}),
+                "prescription": True},
     "sandbox": {"text": _TEXT, "json": _doc(["allowed", "reason"], allowed={"type": "boolean"}, reason={"type": "string"},
                                             violation_type={"type": ["string", "null"]})},
 }

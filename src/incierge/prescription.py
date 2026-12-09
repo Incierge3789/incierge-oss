@@ -197,6 +197,8 @@ def from_guard(tool: str, arguments: Dict[str, Any], result: Dict[str, Any], is_
         from types import SimpleNamespace
 
         return from_blind_check(dict(result, action="verify"), SimpleNamespace(**{k: v for k, v in (arguments or {}).items() if isinstance(v, str)}))
+    if tool == "incierge_falsify" and isinstance(result.get("prescription"), dict):
+        return result["prescription"]
     if tool == "incierge_precommit_check":
         viol, unm = result.get("violations") or [], result.get("unmeasurable") or []
         prot = result.get("protected_failures") or []

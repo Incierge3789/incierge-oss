@@ -447,6 +447,13 @@ def cmd_license(args: argparse.Namespace) -> int:
     return 0 if res.valid else 1
 
 
+def cmd_wag(args: argparse.Namespace) -> int:
+    """`wag keygen|jwks|issue|verify`: rc 0 pass, 1 an assertion was rejected, 2 unmeasurable (keyring / token unreadable)."""
+    from incierge import wag
+
+    return wag.run_cli(args)
+
+
 def _print_doc(doc: dict, as_json: bool) -> None:
     if as_json:
         print(json.dumps(doc, ensure_ascii=False, default=str))
@@ -665,6 +672,22 @@ def build_parser() -> argparse.ArgumentParser:
     p_lic.add_argument("--token-file", default=None, help="Read the token from this file instead of INCIERGE_LICENSE_KEY")
     p_lic.add_argument("--json", action="store_true", help="Output JSON")
     p_lic.set_defaults(func=cmd_license)
+
+    # wag
+    p_wag = subparsers.add_parser("wag", help="Offline workload authorization grant (RFC 7523 JWT, EdDSA / ES256, local JWKS): issue and verify")
+    p_wag.add_argument("action", choices=["keygen", "jwks", "issue", "verify"])
+    p_wag.add_argument("--alg", choices=["EdDSA", "ES256"], default="EdDSA", help="Signing algorithm (keygen / jwks / issue)")
+    p_wag.add_argument("--key-file", default=None, help="File with 64 hex characters of key material (keygen creates it, mode 0600)")
+    p_wag.add_argument("--iss", default=None, help="issue: the issuer claim")
+    p_wag.add_argument("--sub", default=None, help="issue: the workload identifier claim")
+    p_wag.add_argument("--aud", action="append", default=None, help="issue: audience claim (repeatable); verify: the audience this verifier is")
+    p_wag.add_argument("--ttl", type=int, default=300, help="issue: lifetime in seconds, 1..3600")
+    p_wag.add_argument("--jti", default=None, help="issue: unique id (default: random)")
+    p_wag.add_argument("--form", action="store_true", help="issue: print the RFC 7523 token request body instead of the bare JWT")
+    p_wag.add_argument("--token-file", default=None, help="verify: file holding the assertion")
+    p_wag.add_argument("--jwks", default=None, help="verify: local RFC 7517 jwks.json holding the trusted public keys")
+    p_wag.add_argument("--trusted-iss", action="append", default=None, help="verify: an issuer to trust (repeatable, at least one)")
+    p_wag.set_defaults(func=cmd_wag)
 
     # quarantine
     p_qr = subparsers.add_parser("quarantine", help="Apply a patch in a throw-away worktree and run checks there (model-free)")

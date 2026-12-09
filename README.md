@@ -52,6 +52,7 @@ Every command and every file in this repository is licensed under **Apache-2.0**
 | `incierge rollback` | One-shot, model-free rollback to a known-good ref when the probe fails |
 | `incierge rollback watch --interval S` | The same reflex every `S` seconds; a healthy cycle records the checked HEAD as the new known-good |
 | `incierge license verify` | Offline Ed25519 signature verification of a token (`INCIERGE_LICENSE_KEY` or `--token-file`); optional |
+| `incierge wag keygen\|jwks\|issue\|verify` | Offline workload identity assertions: RFC 7523 JWT (`EdDSA` / `ES256`), deterministic RFC 7517 `jwks.json` (`kid` = RFC 7638 thumbprint), verified against a local key set; rc 0 pass, 1 rejected, 2 unmeasurable; optional |
 
 ```bash
 incierge quarantine check --repo . --sha HEAD --check "pytest -q" --oracles

@@ -1,0 +1,228 @@
+{
+  "audience": "https://incierge.jp/oauth/token",
+  "jwks": {
+    "keys": [
+      {
+        "alg": "ES256",
+        "crv": "P-256",
+        "kid": "Gaxu3EMVimILUV8eKMTip93EEo74nGf7svVvG3JUIeY",
+        "kty": "EC",
+        "use": "sig",
+        "x": "nr2WT3xcx20EgZuVIrYvhmSAqhf8eYQufftrx1PjWGQ",
+        "y": "3YoPF2aBolPe_yAbj2GoM70kezGT8WOkcpYzvN-xOMw"
+      },
+      {
+        "alg": "EdDSA",
+        "crv": "Ed25519",
+        "kid": "lAwHNTEmMsnLK6bkopQJZ0O_ISxus4TLDdRU8Z8m_2k",
+        "kty": "OKP",
+        "use": "sig",
+        "x": "stmXk0gHOAgje0Iwt-2HdHRUPzjfMhu5sCu349xfg9Y"
+      }
+    ]
+  },
+  "note": "test-only keys derived from fixed labels; no private material",
+  "now": 1800000000,
+  "schema": "incierge.wag_vectors.v1",
+  "trusted_issuers": [
+    "https://issuer.test.invalid"
+  ],
+  "vectors": [
+    {
+      "expect_ok": true,
+      "expect_reason": "ok",
+      "name": "good_eddsa",
+      "token_parts": [
+        "eyJhbGciOiJFZERTQSIsImtpZCI6ImxBd0hOVEVtTXNuTEs2YmtvcFFKWjBPX0lTeHVzNFRMRGRSVThaOG1fMmsiLCJ0eXAiOiJKV1QifQ",
+        "eyJhdWQiOiJodHRwczovL2luY2llcmdlLmpwL29hdXRoL3Rva2VuIiwiZXhwIjoxODAwMDAwMjkwLCJpYXQiOjE3OTk5OTk5OTAsImlzcyI6Imh0dHBzOi8vaXNzdWVyLnRlc3QuaW52YWxpZCIsImp0aSI6Imp0aS1lZGRzYSIsInN1YiI6Indvcmtsb2FkL2J1aWxkLTcifQ",
+        "txDtzsJXa1xG5rWTKZoUxr_hbopTtvJO9xbvbk2CrTHw8IvbSbsRgFW5SjnvU0WwJEf1akYzgNfaenwN6aiSCg"
+      ],
+      "why": "a fresh assertion from a trusted issuer for this audience"
+    },
+    {
+      "expect_ok": false,
+      "expect_reason": "bad_signature",
+      "name": "neg_bitflip_eddsa",
+      "token_parts": [
+        "eyJhbGciOiJFZERTQSIsImtpZCI6ImxBd0hOVEVtTXNuTEs2YmtvcFFKWjBPX0lTeHVzNFRMRGRSVThaOG1fMmsiLCJ0eXAiOiJKV1QifQ",
+        "eyJhdWQiOiJodHRwczovL2luY2llcmdlLmpwL29hdXRoL3Rva2VuIiwiZXhwIjoxODAwMDAwMjkwLCJpYXQiOjE3OTk5OTk5OTAsImlzcyI6Imh0dHBzOi8vaXNzdWVyLnRlc3QuaW52YWxpZCIsImp0aSI6Imp0aS1lZGRzYSIsInN1YiI6Indvcmtsb2FkL2J1aWxkLTcifQ",
+        "txDtzsJXa1xG5rWTKZoUxr_hbopTtvJO9xbvbk2CrTHw8IvbSbsRgFS5SjnvU0WwJEf1akYzgNfaenwN6aiSCg"
+      ],
+      "why": "one bit of the signature flipped"
+    },
+    {
+      "expect_ok": false,
+      "expect_reason": "expired",
+      "name": "neg_expired_eddsa",
+      "token_parts": [
+        "eyJhbGciOiJFZERTQSIsImtpZCI6ImxBd0hOVEVtTXNuTEs2YmtvcFFKWjBPX0lTeHVzNFRMRGRSVThaOG1fMmsiLCJ0eXAiOiJKV1QifQ",
+        "eyJhdWQiOiJodHRwczovL2luY2llcmdlLmpwL29hdXRoL3Rva2VuIiwiZXhwIjoxNzk5OTk2MzAwLCJpYXQiOjE3OTk5OTYwMDAsImlzcyI6Imh0dHBzOi8vaXNzdWVyLnRlc3QuaW52YWxpZCIsImp0aSI6Imp0aS1leHAiLCJzdWIiOiJ3b3JrbG9hZC9idWlsZC03In0",
+        "wlN7rR_Oa0S3TPE7Fh4lK-OSL13v5aBS3_GGPkBTkYoEMU9eRa-N8OjNBAKHlcfJRhPHWu9Yb4cvPRwSLKUbAw"
+      ],
+      "why": "exp is in the past"
+    },
+    {
+      "expect_ok": false,
+      "expect_reason": "aud_mismatch",
+      "name": "neg_aud_eddsa",
+      "token_parts": [
+        "eyJhbGciOiJFZERTQSIsImtpZCI6ImxBd0hOVEVtTXNuTEs2YmtvcFFKWjBPX0lTeHVzNFRMRGRSVThaOG1fMmsiLCJ0eXAiOiJKV1QifQ",
+        "eyJhdWQiOiJodHRwczovL2Vsc2V3aGVyZS50ZXN0LmludmFsaWQiLCJleHAiOjE4MDAwMDAyOTAsImlhdCI6MTc5OTk5OTk5MCwiaXNzIjoiaHR0cHM6Ly9pc3N1ZXIudGVzdC5pbnZhbGlkIiwianRpIjoianRpLWVkZHNhIiwic3ViIjoid29ya2xvYWQvYnVpbGQtNyJ9",
+        "P3LbEwnNS-L-k5kDDbd6qR_17hbFqVPHDx7hqrlgbxEXO3ooBfNOHv2p9mZYik9_qgTmDz3i0Vywm5yryScRDA"
+      ],
+      "why": "aud names another audience"
+    },
+    {
+      "expect_ok": false,
+      "expect_reason": "unknown_iss",
+      "name": "neg_iss_eddsa",
+      "token_parts": [
+        "eyJhbGciOiJFZERTQSIsImtpZCI6ImxBd0hOVEVtTXNuTEs2YmtvcFFKWjBPX0lTeHVzNFRMRGRSVThaOG1fMmsiLCJ0eXAiOiJKV1QifQ",
+        "eyJhdWQiOiJodHRwczovL2luY2llcmdlLmpwL29hdXRoL3Rva2VuIiwiZXhwIjoxODAwMDAwMjkwLCJpYXQiOjE3OTk5OTk5OTAsImlzcyI6Imh0dHBzOi8vb3RoZXIudGVzdC5pbnZhbGlkIiwianRpIjoianRpLWVkZHNhIiwic3ViIjoid29ya2xvYWQvYnVpbGQtNyJ9",
+        "A-Tgbe9B0VpRDa8G2om0K50rrUbJ3OCG4A_CXTrenk3Gfm7gMqaBbeRAcSd4-Mf0nILoTnZq-T1S-ZAS_jdQBg"
+      ],
+      "why": "signed correctly, issuer not trusted"
+    },
+    {
+      "expect_ok": true,
+      "expect_reason": "ok",
+      "name": "good_es256",
+      "token_parts": [
+        "eyJhbGciOiJFUzI1NiIsImtpZCI6IkdheHUzRU1WaW1JTFVWOGVLTVRpcDkzRUVvNzRuR2Y3c3ZWdkczSlVJZVkiLCJ0eXAiOiJKV1QifQ",
+        "eyJhdWQiOiJodHRwczovL2luY2llcmdlLmpwL29hdXRoL3Rva2VuIiwiZXhwIjoxODAwMDAwMjkwLCJpYXQiOjE3OTk5OTk5OTAsImlzcyI6Imh0dHBzOi8vaXNzdWVyLnRlc3QuaW52YWxpZCIsImp0aSI6Imp0aS1lczI1NiIsInN1YiI6Indvcmtsb2FkL2J1aWxkLTcifQ",
+        "g8Q2yA2tlEJAJ9YAH9MgrvSgnZ7JxIM6PoEDROWwfoXU4bYCrmic1ClbAJWCWMv7g5Gk8KpRai76zG5_-KzSHg"
+      ],
+      "why": "a fresh assertion from a trusted issuer for this audience"
+    },
+    {
+      "expect_ok": false,
+      "expect_reason": "bad_signature",
+      "name": "neg_bitflip_es256",
+      "token_parts": [
+        "eyJhbGciOiJFUzI1NiIsImtpZCI6IkdheHUzRU1WaW1JTFVWOGVLTVRpcDkzRUVvNzRuR2Y3c3ZWdkczSlVJZVkiLCJ0eXAiOiJKV1QifQ",
+        "eyJhdWQiOiJodHRwczovL2luY2llcmdlLmpwL29hdXRoL3Rva2VuIiwiZXhwIjoxODAwMDAwMjkwLCJpYXQiOjE3OTk5OTk5OTAsImlzcyI6Imh0dHBzOi8vaXNzdWVyLnRlc3QuaW52YWxpZCIsImp0aSI6Imp0aS1lczI1NiIsInN1YiI6Indvcmtsb2FkL2J1aWxkLTcifQ",
+        "g8Q2yA2tlEJAJ9YAH9MgrvSgnZ7JxIM6PoEDROWwfoXU4bYCrmic1ChbAJWCWMv7g5Gk8KpRai76zG5_-KzSHg"
+      ],
+      "why": "one bit of the signature flipped"
+    },
+    {
+      "expect_ok": false,
+      "expect_reason": "expired",
+      "name": "neg_expired_es256",
+      "token_parts": [
+        "eyJhbGciOiJFUzI1NiIsImtpZCI6IkdheHUzRU1WaW1JTFVWOGVLTVRpcDkzRUVvNzRuR2Y3c3ZWdkczSlVJZVkiLCJ0eXAiOiJKV1QifQ",
+        "eyJhdWQiOiJodHRwczovL2luY2llcmdlLmpwL29hdXRoL3Rva2VuIiwiZXhwIjoxNzk5OTk2MzAwLCJpYXQiOjE3OTk5OTYwMDAsImlzcyI6Imh0dHBzOi8vaXNzdWVyLnRlc3QuaW52YWxpZCIsImp0aSI6Imp0aS1leHAiLCJzdWIiOiJ3b3JrbG9hZC9idWlsZC03In0",
+        "LzIdBMtM5Wce5xRqSEsY9-SxCXHHgL5-stBkowO00lcFVkf6NCcNHq0yhveLGLqn5CR0NlLUTriSsz6CoHIe4Q"
+      ],
+      "why": "exp is in the past"
+    },
+    {
+      "expect_ok": false,
+      "expect_reason": "aud_mismatch",
+      "name": "neg_aud_es256",
+      "token_parts": [
+        "eyJhbGciOiJFUzI1NiIsImtpZCI6IkdheHUzRU1WaW1JTFVWOGVLTVRpcDkzRUVvNzRuR2Y3c3ZWdkczSlVJZVkiLCJ0eXAiOiJKV1QifQ",
+        "eyJhdWQiOiJodHRwczovL2Vsc2V3aGVyZS50ZXN0LmludmFsaWQiLCJleHAiOjE4MDAwMDAyOTAsImlhdCI6MTc5OTk5OTk5MCwiaXNzIjoiaHR0cHM6Ly9pc3N1ZXIudGVzdC5pbnZhbGlkIiwianRpIjoianRpLWVzMjU2Iiwic3ViIjoid29ya2xvYWQvYnVpbGQtNyJ9",
+        "15AN3QZu9L5dH-xCizDRy6b1NWwhw9_I8OBW3HYl-KxldhwjSNMviVuoYkAqaRxatQ2_9ucM-MsgccS5NE9bRQ"
+      ],
+      "why": "aud names another audience"
+    },
+    {
+      "expect_ok": false,
+      "expect_reason": "unknown_iss",
+      "name": "neg_iss_es256",
+      "token_parts": [
+        "eyJhbGciOiJFUzI1NiIsImtpZCI6IkdheHUzRU1WaW1JTFVWOGVLTVRpcDkzRUVvNzRuR2Y3c3ZWdkczSlVJZVkiLCJ0eXAiOiJKV1QifQ",
+        "eyJhdWQiOiJodHRwczovL2luY2llcmdlLmpwL29hdXRoL3Rva2VuIiwiZXhwIjoxODAwMDAwMjkwLCJpYXQiOjE3OTk5OTk5OTAsImlzcyI6Imh0dHBzOi8vb3RoZXIudGVzdC5pbnZhbGlkIiwianRpIjoianRpLWVzMjU2Iiwic3ViIjoid29ya2xvYWQvYnVpbGQtNyJ9",
+        "X4upSKnnOhtKOKY4qDU3O0YCR7Dmo1s5RPuXASBkqG1yVbfl8yGxE9Il49pGbidMxD3tClUfstcRu82W7A3CKg"
+      ],
+      "why": "signed correctly, issuer not trusted"
+    },
+    {
+      "expect_ok": false,
+      "expect_reason": "unknown_kid",
+      "name": "neg_kid_eddsa",
+      "token_parts": [
+        "eyJhbGciOiJFZERTQSIsImtpZCI6IjcwQWkyOVpjcUFhcHM2Z2puc011WDFpOGZaVG5tcTYtMEdHWWpQbS1ROXciLCJ0eXAiOiJKV1QifQ",
+        "eyJhdWQiOiJodHRwczovL2luY2llcmdlLmpwL29hdXRoL3Rva2VuIiwiZXhwIjoxODAwMDAwMjkwLCJpYXQiOjE3OTk5OTk5OTAsImlzcyI6Imh0dHBzOi8vaXNzdWVyLnRlc3QuaW52YWxpZCIsImp0aSI6Imp0aS1lZGRzYSIsInN1YiI6Indvcmtsb2FkL2J1aWxkLTcifQ",
+        "z0uykgmDTCQj5mfNNH-Ef-8d4Z-uYXlWCLFl-fF-JPoUbZ5Ba_ID1bPyje8dw5mwnOxElEp3j0s0mdGSK7cEDA"
+      ],
+      "why": "kid is not in the keyring"
+    },
+    {
+      "expect_ok": false,
+      "expect_reason": "unknown_kid",
+      "name": "neg_kid_es256",
+      "token_parts": [
+        "eyJhbGciOiJFUzI1NiIsImtpZCI6IlBvZTlJUk5iV3MxZVlvYzN0N2RxdlZUSmZqQkl3eUxjZlBTS0tacE1zNjQiLCJ0eXAiOiJKV1QifQ",
+        "eyJhdWQiOiJodHRwczovL2luY2llcmdlLmpwL29hdXRoL3Rva2VuIiwiZXhwIjoxODAwMDAwMjkwLCJpYXQiOjE3OTk5OTk5OTAsImlzcyI6Imh0dHBzOi8vaXNzdWVyLnRlc3QuaW52YWxpZCIsImp0aSI6Imp0aS1lczI1NiIsInN1YiI6Indvcmtsb2FkL2J1aWxkLTcifQ",
+        "Yd_Qvn3VISvypOrBJHSEbs8FPzEFOE1o1JIsCwTl5Bl4M-oHgdijKVaXf7sF5qeOxRx2pet7iRoaHvE0waI_EQ"
+      ],
+      "why": "kid is not in the keyring"
+    },
+    {
+      "expect_ok": false,
+      "expect_reason": "alg_none",
+      "name": "neg_alg_none",
+      "token_parts": [
+        "eyJhbGciOiJub25lIiwia2lkIjoibEF3SE5URW1Nc25MSzZia29wUUpaME9fSVN4dXM0VExEZFJVOFo4bV8yayIsInR5cCI6IkpXVCJ9",
+        "eyJhdWQiOiJodHRwczovL2luY2llcmdlLmpwL29hdXRoL3Rva2VuIiwiZXhwIjoxODAwMDAwMjkwLCJpYXQiOjE3OTk5OTk5OTAsImlzcyI6Imh0dHBzOi8vaXNzdWVyLnRlc3QuaW52YWxpZCIsImp0aSI6Imp0aS14Iiwic3ViIjoid29ya2xvYWQvYnVpbGQtNyJ9",
+        ""
+      ],
+      "why": "alg none downgrade, empty signature"
+    },
+    {
+      "expect_ok": false,
+      "expect_reason": "alg_none",
+      "name": "neg_alg_none_signed",
+      "token_parts": [
+        "eyJhbGciOiJOb25lIiwia2lkIjoibEF3SE5URW1Nc25MSzZia29wUUpaME9fSVN4dXM0VExEZFJVOFo4bV8yayIsInR5cCI6IkpXVCJ9",
+        "eyJhdWQiOiJodHRwczovL2luY2llcmdlLmpwL29hdXRoL3Rva2VuIiwiZXhwIjoxODAwMDAwMjkwLCJpYXQiOjE3OTk5OTk5OTAsImlzcyI6Imh0dHBzOi8vaXNzdWVyLnRlc3QuaW52YWxpZCIsImp0aSI6Imp0aS14Iiwic3ViIjoid29ya2xvYWQvYnVpbGQtNyJ9",
+        "AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQ"
+      ],
+      "why": "alg none with a signature part"
+    },
+    {
+      "expect_ok": false,
+      "expect_reason": "alg_not_allowed",
+      "name": "neg_alg_hs256",
+      "token_parts": [
+        "eyJhbGciOiJIUzI1NiIsImtpZCI6ImxBd0hOVEVtTXNuTEs2YmtvcFFKWjBPX0lTeHVzNFRMRGRSVThaOG1fMmsiLCJ0eXAiOiJKV1QifQ",
+        "eyJhdWQiOiJodHRwczovL2luY2llcmdlLmpwL29hdXRoL3Rva2VuIiwiZXhwIjoxODAwMDAwMjkwLCJpYXQiOjE3OTk5OTk5OTAsImlzcyI6Imh0dHBzOi8vaXNzdWVyLnRlc3QuaW52YWxpZCIsImp0aSI6Imp0aS14Iiwic3ViIjoid29ya2xvYWQvYnVpbGQtNyJ9",
+        "AgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgI"
+      ],
+      "why": "symmetric alg is never accepted"
+    },
+    {
+      "expect_ok": false,
+      "expect_reason": "key_mismatch",
+      "name": "neg_alg_swap",
+      "token_parts": [
+        "eyJhbGciOiJFUzI1NiIsImtpZCI6ImxBd0hOVEVtTXNuTEs2YmtvcFFKWjBPX0lTeHVzNFRMRGRSVThaOG1fMmsiLCJ0eXAiOiJKV1QifQ",
+        "eyJhdWQiOiJodHRwczovL2luY2llcmdlLmpwL29hdXRoL3Rva2VuIiwiZXhwIjoxODAwMDAwMjkwLCJpYXQiOjE3OTk5OTk5OTAsImlzcyI6Imh0dHBzOi8vaXNzdWVyLnRlc3QuaW52YWxpZCIsImp0aSI6Imp0aS14Iiwic3ViIjoid29ya2xvYWQvYnVpbGQtNyJ9",
+        "AwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAwMDAw"
+      ],
+      "why": "header alg disagrees with the key type"
+    },
+    {
+      "expect_ok": false,
+      "expect_reason": "lifetime_too_long",
+      "name": "neg_lifetime_eddsa",
+      "token_parts": [
+        "eyJhbGciOiJFZERTQSIsImtpZCI6ImxBd0hOVEVtTXNuTEs2YmtvcFFKWjBPX0lTeHVzNFRMRGRSVThaOG1fMmsiLCJ0eXAiOiJKV1QifQ",
+        "eyJhdWQiOiJodHRwczovL2luY2llcmdlLmpwL29hdXRoL3Rva2VuIiwiZXhwIjoxODAwMDA3MTkwLCJpYXQiOjE3OTk5OTk5OTAsImlzcyI6Imh0dHBzOi8vaXNzdWVyLnRlc3QuaW52YWxpZCIsImp0aSI6Imp0aS14Iiwic3ViIjoid29ya2xvYWQvYnVpbGQtNyJ9",
+        "BciphyWWnA_aUTOdEQRGtfQzh1wig_x_hJ9Mf4btExc204qrjDc0epuBaxOxc-T67bFxsCfvcfvuHaA2q_LKDw"
+      ],
+      "why": "exp - iat above 3600 s"
+    },
+    {
+      "expect_ok": false,
+      "expect_reason": "malformed",
+      "name": "neg_malformed",
+      "token_parts": [
+        "not-a-jwt"
+      ],
+      "why": "not three dot-separated parts"
+    }
+  ]
+}

@@ -454,6 +454,13 @@ def cmd_wag(args: argparse.Namespace) -> int:
     return wag.run_cli(args)
 
 
+def cmd_spec(args: argparse.Namespace) -> int:
+    """`spec decompose|coverage`: rc 0 pass, 1 an item has no evidence, 2 unmeasurable (unreadable or empty input, 0 items)."""
+    from incierge import spec_decomposer
+
+    return spec_decomposer.run_cli(args)
+
+
 def _print_doc(doc: dict, as_json: bool) -> None:
     if as_json:
         print(json.dumps(doc, ensure_ascii=False, default=str))
@@ -688,6 +695,16 @@ def build_parser() -> argparse.ArgumentParser:
     p_wag.add_argument("--jwks", default=None, help="verify: local RFC 7517 jwks.json holding the trusted public keys")
     p_wag.add_argument("--trusted-iss", action="append", default=None, help="verify: an issuer to trust (repeatable, at least one)")
     p_wag.set_defaults(func=cmd_wag)
+
+    # spec
+    p_spec = subparsers.add_parser("spec", help="Spec decomposer: stable item list of a Markdown spec; Full-Item Coverage Check against evidence")
+    p_spec.add_argument("action", choices=["decompose", "coverage"])
+    p_spec.add_argument("--file", default=None, help="decompose: the Markdown spec (- for stdin)")
+    p_spec.add_argument("--spec", default=None, help="coverage: the Markdown spec (- for stdin)")
+    p_spec.add_argument("--evidence", nargs="+", default=None, help="coverage: evidence files (a test file, a receipt JSON listing item ids, a diff)")
+    p_spec.add_argument("--json", action="store_true", help="Print the JSON document (decompose always does)")
+    p_spec.add_argument("--prescription", action="store_true", help="Print only the compact prescription JSON (<=300 tokens; see --schema)")
+    p_spec.set_defaults(func=cmd_spec)
 
     # quarantine
     p_qr = subparsers.add_parser("quarantine", help="Apply a patch in a throw-away worktree and run checks there (model-free)")

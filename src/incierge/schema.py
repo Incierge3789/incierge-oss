@@ -40,6 +40,8 @@ EXIT_CODE_NOTES: Dict[str, Dict[str, str]] = {
             "2": "unmeasurable: the key file, jwks or token could not be read, or a required argument is missing (never a pass)"},
     "spec": {"1": "fail: a requirement or acceptance item has no evidence (the uncovered ids are listed)",
              "2": "unmeasurable: the spec or an evidence file is unreadable or empty, or the spec yields no item (0 items is never a pass)"},
+    "workspace-gc": {"1": "fail: something that should have been reclaimed was not (a removal failed), or free space is still under the waterline after a run",
+                     "2": "unmeasurable: the repository, a root or the disk could not be read, or nothing was named (never a pass)"},
 }
 
 _TEXT = {"type": "string", "contentMediaType": "text/plain", "description": "Human-readable lines on stdout."}
@@ -100,6 +102,14 @@ OUTPUTS: Dict[str, Dict[str, Any]] = {
                                                                  kind={"enum": ["rejected", "verified", "failure"]},
                                                                  path={"type": "string"}, text={"type": "string"})}),
               "prescription": True},
+    "workspace-gc": {"text": _TEXT,
+                     "json": _doc(["action", "result", "rc", "candidates", "protected", "removed", "failed", "reclaimable_bytes", "reclaimed_bytes"],
+                                  action={"enum": ["plan", "run"]}, result={"enum": ["pass", "fail", "unmeasurable"]}, rc={"enum": [0, 1, 2]},
+                                  needed={"type": "boolean"}, reasons={"type": "array", "items": {"type": "string"}},
+                                  candidates={"type": "array", "items": {"type": "object"}}, protected={"type": "array", "items": {"type": "object"}},
+                                  removed={"type": "array", "items": {"type": "object"}}, failed={"type": "array", "items": {"type": "object"}},
+                                  reclaimable_bytes={"type": "integer"}, reclaimed_bytes={"type": "integer"}, why={"type": "string"}),
+                     "prescription": True},
     "sandbox": {"text": _TEXT, "json": _doc(["allowed", "reason"], allowed={"type": "boolean"}, reason={"type": "string"},
                                             violation_type={"type": ["string", "null"]})},
 }

@@ -123,7 +123,7 @@ class TestAppendAndVerify(Work):
         self.seed()
         good = self.lines()
 
-        def check(lines, seq, word):
+        def expect_tamper(lines, seq, word):
             self.rewrite(lines)
             rc, out, _ = run(["spine", "verify", "--file", self.file, "--json"])
             doc = json.loads(out)
@@ -134,17 +134,17 @@ class TestAppendAndVerify(Work):
 
         edited = json.loads(good[2])
         edited["text"] = "something else"
-        check(good[:2] + [json.dumps(edited, sort_keys=True, separators=(",", ":")).encode()] + good[3:], 3, "hash_mismatch")
-        check(good[:1] + good[2:], 2, "seq_mismatch")  # deleted row
-        check([good[0], good[2], good[1]] + good[3:], 2, "seq_mismatch")  # reordered
+        expect_tamper(good[:2] + [json.dumps(edited, sort_keys=True, separators=(",", ":")).encode()] + good[3:], 3, "hash_mismatch")
+        expect_tamper(good[:1] + good[2:], 2, "seq_mismatch")  # deleted row
+        expect_tamper([good[0], good[2], good[1]] + good[3:], 2, "seq_mismatch")  # reordered
         forked = json.loads(good[3])
         forked["prev"] = json.loads(good[1])["hash"]
         forked["hash"] = spine.row_hash(forked)  # a forger who also fixes the hash still breaks the chain at the fork
-        check(good[:3] + [json.dumps(forked, sort_keys=True, separators=(",", ":")).encode()] + good[4:], 4, "prev_mismatch")
+        expect_tamper(good[:3] + [json.dumps(forked, sort_keys=True, separators=(",", ":")).encode()] + good[4:], 4, "prev_mismatch")
         bad_hash = json.loads(good[4])
         bad_hash["hash"] = "0" * 64
-        check(good[:4] + [json.dumps(bad_hash, sort_keys=True, separators=(",", ":")).encode()], 5, "hash_mismatch")
-        check(good[:4] + [b"{not json"], 5, "bad_json")
+        expect_tamper(good[:4] + [json.dumps(bad_hash, sort_keys=True, separators=(",", ":")).encode()], 5, "hash_mismatch")
+        expect_tamper(good[:4] + [b"{not json"], 5, "bad_json")
         pathlib.Path(self.file).write_bytes(b"\n".join(good))  # the last row has no newline: cut short
         rc, out, _ = run(["spine", "verify", "--file", self.file, "--json"])
         self.assertEqual(rc, 1)

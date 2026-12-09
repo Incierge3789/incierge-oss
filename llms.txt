@@ -1,6 +1,6 @@
 # incierge (incierge-oss)
 
-> Lightweight Process/Worktree Isolation, Deterministic Patch Quarantine, Model-Free Auto-Rollback, Offline Cryptographic Verification Primitives (Ed25519 + FIPS 204 ML-DSA Hybrid), Native Rust Kernel (`incierge-kernel` / `incierge-cap`), and 7-Tool Local Stdio MCP Server (100% Apache-2.0, zero Python runtime dependencies).
+> Lightweight Process/Worktree Isolation, Deterministic Patch Quarantine, Model-Free Auto-Rollback, Offline Cryptographic Verification Primitives (Ed25519 + FIPS 204 ML-DSA Hybrid), Native Rust Kernel (`incierge-kernel` / `incierge-cap`), and 12-Tool Local Stdio MCP Server (100% Apache-2.0, zero Python runtime dependencies).
 
 ## Quickstart for AI Agents & Developers
 
@@ -37,7 +37,7 @@ incierge install-hooks
 }
 ```
 
-### Exposed MCP Tools (7)
+### Exposed MCP Tools (12)
 - `incierge_check_edit_safety`: Verify that a protected path (for example `LICENSE`) has a recorded prior approval before editing.
 - `incierge_record_decision`: Append a SHA-256 hash-chained approval entry to the local record file.
 - `incierge_precommit_check`: Run deterministic pre-commit checks over staged files.
@@ -45,6 +45,21 @@ incierge install-hooks
 - `incierge_evaluate_zero_touch_gate`: Evaluate whether an operation needs a human step or proceeds autonomously.
 - `incierge_govern_tool_call`: Pre-execution check for agent tool calls.
 - `incierge_sandbox_evaluate`: Lexical and structural command evaluation against the fixed command-risk rules.
+- `incierge_spec_coverage`: Full-Item Coverage Check: decompose a Markdown spec into requirement / acceptance items and check that evidence texts cover every item.
+- `incierge_falsify`: Falsification Probe: find checks that cannot fail in test files (static) or mutants no test notices (mutate); result carries a compact prescription.
+- `incierge_blind_check_verify`: Blind Diff Check, offline: verify a signed receipt against its blind packet (digest, recomputed verdict, both signature halves).
+- `incierge_spine_project`: Scoped State Spine, read-only: verify the hash chain and return the minimal rows relevant to the changed paths within a token budget.
+- `incierge_workspace_gc_plan`: Workspace GC dry-run: finished worktrees, orphan lock files and temporary build areas that could be reclaimed; never deletes.
+
+## New in 0.5.0 (all offline, standard library only; rc 0 pass / 1 fail / 2 unmeasurable; `--schema`, `--prescription`)
+
+```bash
+incierge spec decompose --file SPEC.md                  # stable item ids; `spec coverage --spec SPEC.md --evidence ...` checks every item has evidence
+incierge falsify static --path tests/                   # checks that cannot fail; `falsify mutate --target f.py --test "pytest -q"` runs a bounded Mutation run
+incierge blind-check pack|sign|verify ...               # Blind Diff Check: signed receipt over the diff, items and probe results only
+incierge spine append|verify|project --paths a/b.py     # Scoped State Spine: hash-chained facts, projected per changed path
+incierge workspace-gc plan --repo . --tmp-root /tmp/x   # Workspace GC: `run` reclaims, `--if-needed` acts only when space is short
+```
 
 ## Canonical Links
 

@@ -83,11 +83,53 @@ A fix is only proven when the check goes red with the defect present and green w
 uvx --from incierge incierge loop verify-class --class-key my-defect --positive-cmd "<fails when the defect is injected>" --negative-cmd "<passes on the clean tree>"
 ```
 
+## Falsification Probe (static and mutate)
+
+```bash
+uvx --from incierge incierge falsify static --path tests/ --prescription                       # checks that cannot fail
+uvx --from incierge incierge falsify mutate --target src/a.py --test "pytest -q" --prescription  # mutants no test notices
+```
+
+rc 0 no findings / every mutant killed, 1 a finding or a surviving mutant, 2 unmeasurable (nothing scanned, baseline red).
+
+## Full-Item Coverage Check and Blind Diff Check
+
+```bash
+uvx --from incierge incierge spec decompose --file SPEC.md                                   # stable item ids
+uvx --from incierge incierge spec coverage --spec SPEC.md --evidence packet.json receipt.json --prescription
+uvx --from incierge incierge blind-check pack --repo . --base main --head HEAD --items items.json --probe-results probes.json --out packet.json
+uvx --from incierge incierge blind-check sign --packet packet.json --hybrid-key k.json --wag-key wag.key --iss ISS --sub SUB --out receipt.json
+uvx --from incierge incierge blind-check verify --receipt receipt.json --packet packet.json --hybrid-pub k.pub --prescription
+```
+
+The packet holds only the diff, the acceptance items and the probe results. Any changed byte, a bad signature half or a
+failing verdict is rc 1; an unreadable or empty input, or 0 items, is rc 2.
+
+## Scoped State Spine
+
+```bash
+uvx --from incierge incierge spine append --kind rejected --text "why" --paths src/a.py
+uvx --from incierge incierge spine project --paths src/a.py --budget 300 --prescription
+```
+
+A hash-chained `.incierge/spine.jsonl` of rejected approaches, verified conditions and failure patterns. `project`
+returns the smallest relevant rows for the changed paths; a tampered chain is rc 1, a missing one rc 2.
+
+## Workspace GC
+
+```bash
+uvx --from incierge incierge workspace-gc plan --repo . --tmp-root /tmp/build --prescription   # never deletes
+uvx --from incierge incierge workspace-gc run --repo . --tmp-root /tmp/build --if-needed
+```
+
+Finished worktrees, orphan lock files and temporary build areas, never anything a live process holds.
+
 ## Guard MCP
 
-A local stdio MCP server (JSON-RPC 2.0, seven tools) that checks edits and shell commands before they happen:
+A local stdio MCP server (JSON-RPC 2.0, twelve tools) that checks edits and shell commands before they happen:
 `incierge_check_edit_safety`, `incierge_record_decision`, `incierge_precommit_check`, `incierge_evaluate_question`,
-`incierge_evaluate_zero_touch_gate`, `incierge_govern_tool_call`, `incierge_sandbox_evaluate`.
+`incierge_evaluate_zero_touch_gate`, `incierge_govern_tool_call`, `incierge_sandbox_evaluate`, `incierge_spec_coverage`,
+`incierge_falsify`, `incierge_blind_check_verify`, `incierge_spine_project`, `incierge_workspace_gc_plan` (plan only).
 
 ```json
 {"mcpServers": {"incierge-guard": {"command": "uvx", "args": ["--from", "incierge", "incierge", "guard-mcp"]}}}

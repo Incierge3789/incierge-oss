@@ -8,7 +8,26 @@ a minor version may contain breaking changes; they are listed under **Changed** 
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-09
+
+Five development-runtime modules, all offline and standard library only, each with the exit-code contract (0 pass, 1 fail,
+2 unmeasurable; 2 is never a pass), `--schema` and `--prescription`. The Guard MCP now has 12 tools (was 7).
+
 ### Added
+- Full-Item Coverage Check, `incierge spec decompose|coverage` and Guard MCP `incierge_spec_coverage`: a Markdown spec becomes stable
+  requirement / acceptance / path / command items (ids independent of line numbers); coverage names every item without evidence.
+- Falsification Probe, `incierge falsify static|mutate` and Guard MCP `incierge_falsify`: `static` finds checks that cannot fail
+  (constant asserts, `x or True`, constant judges, a bare except that answers pass, tests without an assertion, empty-scan passes);
+  `mutate` runs a bounded Mutation run of one target in an isolated copy and reports surviving mutants.
+- Blind Diff Check, `incierge blind-check keygen|pack|sign|verify` and Guard MCP `incierge_blind_check_verify`: a packet of the diff,
+  acceptance items and probe results only; a receipt signed with ML-DSA-65 + Ed25519 and a workload identity assertion; offline
+  verification re-derives the verdict (`incierge.mldsa_sign` adds ML-DSA signing next to the existing verifier).
+- Scoped State Spine, `incierge spine append|verify|project` and Guard MCP `incierge_spine_project`: a hash-chained record of rejected
+  approaches, verified conditions and failure patterns, projected to the smallest relevant rows for a set of changed paths.
+- Workspace GC, `incierge workspace-gc plan|run [--if-needed]` and Guard MCP `incierge_workspace_gc_plan` (dry run only): reclaims
+  finished worktrees, orphan lock files and temporary build areas, never anything a live process holds.
+- `tests/test_v050_pipeline.py`: the modules chained in one temporary repository (decompose, commit, pack, sign, verify, coverage, spine).
+- CI: a macOS job (Python 3.12) runs the same gates as the Linux job.
 - `incierge install-hooks` also installs the bundled `SKILL.md` as an agent skill: `.claude/skills/incierge/SKILL.md` for
   Claude Code and `.agents/skills/incierge/SKILL.md` for Cursor, Codex and Antigravity. A skill file you edited is kept; the result lists
   every skill path with its status (`written`, `unchanged`, `kept_edited`, `dry_run`, `unreadable`).
@@ -19,7 +38,12 @@ a minor version may contain breaking changes; they are listed under **Changed** 
   header are all rc 1; a missing, unreadable or empty key set is rc 2, never a pass. Shared test vectors live in
   `tests/fixtures/wag_vectors.json`.
 
+### Fixed
+- `cargo test -p incierge-kernel` failed on a host with no git identity (the crates release job on Linux): the temporary repositories of
+  the post-merge gate and red/green tests now set their own identity.
+
 ### Changed
+- `SKILL.md`, `llms.txt` and the README list the 12 Guard MCP tools and the five modules.
 - `llms.txt` describes the tools in developer-runtime words only.
 
 ## [0.4.2] - 2026-12-09

@@ -3,7 +3,7 @@
   "name": "io.github.incierge3789/incierge",
   "title": "incierge Guard & Semantic Sandbox",
   "description": "Zero-dependency Guard MCP for AI coding agents: sandbox gates, path checks, hash-chained decisions.",
-  "version": "0.4.2",
+  "version": "0.5.0",
   "websiteUrl": "https://incierge.jp/oss/",
   "repository": {
     "url": "https://github.com/Incierge3789/incierge-oss",
@@ -14,7 +14,7 @@
       "registryType": "pypi",
       "registryBaseUrl": "https://pypi.org",
       "identifier": "incierge",
-      "version": "0.4.2",
+      "version": "0.5.0",
       "runtimeHint": "uvx",
       "runtimeArguments": [
         {

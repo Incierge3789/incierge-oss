@@ -35,8 +35,9 @@ from incierge.guard.mcp_server import GUARD_TOOLS_SCHEMA  # noqa: E402
 REGISTRY_SCHEMA = ROOT / "tests" / "fixtures" / "mcp_server.schema.min.json"
 REMOTE = {"type": "streamable-http", "url": "https://incierge.jp/mcp"}
 # the developer-runtime vocabulary SKILL.md may use, and what the package really implements of it
-ALLOWED_TERMS = {"Patch Quarantine", "Worktree Isolation", "Rollback", "Guard MCP", "Falsification Probe"}
-NOT_IMPLEMENTED_TERMS = {"Blind Diff Check", "Scoped State Spine", "Workspace GC"}
+ALLOWED_TERMS = {"Patch Quarantine", "Worktree Isolation", "Rollback", "Guard MCP", "Falsification Probe",
+                 "Blind Diff Check", "Scoped State Spine", "Workspace GC"}
+NOT_IMPLEMENTED_TERMS = {"Self-Healing Mesh"}   # a name the package does not implement
 # Spelled with one character in a class so that this file does not itself contain the words it forbids.
 FORBIDDEN = [r"\bG[i]ri\b", r"n[e]motek", r"a[e]gis", r"\bD-\d{3,}\b", r"decision_l[o]g", r"d[o]ctrine", r"\bspr[i]nt\b",
              r"\bl[e]dger\b", r"ask_g[i]ri", r"zero-h[u]man", r"7 Bl[o]cking", r"Bl[o]cking Condition", r"\bpan[e]l\b", r"c[o]rrigib"]
@@ -242,7 +243,7 @@ class TestSkillMd(unittest.TestCase):
         cases = {
             "unknown subcommand": t.replace("uvx --from incierge incierge quarantine check", "uvx --from incierge incierge quarantin check", 1),
             "unknown flag": t.replace("--patch change.diff", "--patchfile change.diff", 1),
-            "unimplemented term": t + "\nUse the Workspace GC after every run.\n",
+            "unimplemented term": t + "\nUse the Self-Healing Mesh after every run.\n",
             "forbidden word": t + "\nSee the decision_log.\n",
             "wrong name": t.replace("name: incierge", "name: other", 1),
             "not one-shot": t.replace("uvx --from incierge incierge gate", "uvx incierge gate", 1),

@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""incierge.cli — command-line interface for incierge (v0.4.2).
+"""incierge.cli — command-line interface for incierge (v0.5.0).
 
 CLI of the incierge Python package (no runtime dependencies):
 - `incierge init`: Scaffold a doctrine file (with `--full`: purpose file, conditions and observations ledgers)
@@ -8,7 +8,7 @@ CLI of the incierge Python package (no runtime dependencies):
 - `incierge router`: 6-runner capacity planner & cross-family reviewer selector
 - `incierge review`: Cross-review admission check (3-round budget, timeout floor)
 - `incierge loop`: desired-state loop (`diff`, `authorize`, `dispatch`, `mahoraga-scan` / `defect-scan`, `verify-class`)
-- `incierge guard-mcp`: Run the 7-tool Guard MCP JSON-RPC 2.0 stdio server
+- `incierge guard-mcp`: Run the 12-tool Guard MCP JSON-RPC 2.0 stdio server
 - `incierge kernel`: Inspect or build optional native Rust `incierge-kernel`
 - `incierge doctor`: Check doctrine file, decision-log hash chain, and sandbox positive/negative controls
 - `incierge sandbox`: Evaluate commands against the five command classes of Blocking Conditions 1-5 (conditions 6-7 are separate scripts) / run sandbox MCP
@@ -662,7 +662,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_loop.set_defaults(func=cmd_loop)
 
     # guard-mcp
-    p_gmcp = subparsers.add_parser("guard-mcp", help="Run the 7-tool Guard MCP JSON-RPC 2.0 server over stdio")
+    p_gmcp = subparsers.add_parser("guard-mcp", help="Run the 12-tool Guard MCP JSON-RPC 2.0 server over stdio")
     p_gmcp.add_argument("--repo", default=".", help="Repository root to govern")
     p_gmcp.set_defaults(func=cmd_guard_mcp)
 

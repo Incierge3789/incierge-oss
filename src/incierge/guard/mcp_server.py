@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""incierge.guard.mcp_server — Full 7-Tool Guard MCP JSON-RPC 2.0 Server.
+"""incierge.guard.mcp_server — Full 12-Tool Guard MCP JSON-RPC 2.0 Server.
 
 Provides machine-enforced Layer-0 Corrigibility and Zero-Human-Intervention tools
 to Claude Code, Cursor, Codex, Antigravity, and local agents over stdio:
@@ -685,7 +685,7 @@ def handle_guard_jsonrpc(repo_root: pathlib.Path, req: Any) -> Optional[Dict[str
             "result": {
                 "protocolVersion": "2024-11-05",
                 "capabilities": {"tools": {}},
-                "serverInfo": {"name": "incierge-guard", "version": "0.4.2"},
+                "serverInfo": {"name": "incierge-guard", "version": "0.5.0"},
             },
         }
 

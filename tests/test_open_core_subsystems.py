@@ -6,7 +6,7 @@ Covers all 6 full-edition autonomous subsystems with explicit positive and negat
 1. `incierge.capacity.router` (6-runner terrain-first router & cross-family Fan-In)
 2. `incierge.review.contract` (3-bucket budget, 3-round cap, pair catch-up, non-consuming handshake failures)
 3. `incierge.harness.hook_chain` & `installer` (venv stripping, PreToolUse fail-closed, 4-client hook wiring)
-4. `incierge.guard.mcp_server` (7-tool Guard MCP JSON-RPC 2.0, hash-chained decision ledger, question gate)
+4. `incierge.guard.mcp_server` (12-tool Guard MCP JSON-RPC 2.0, hash-chained decision ledger, question gate)
 5. `incierge.loop.engine` (`diff_compute`, HMAC `SliceDispatchToken`, `Scout -> Build`, `post_merge_gate`, `mahoraga_scan`)
 6. `incierge.kernel.bridge` & `LocalOpenAIAdapter`
 """
@@ -254,7 +254,16 @@ class TestOpenCoreSubsystems(unittest.TestCase):
             rpc_out = io.StringIO()
             run_guard_mcp_server(repo_root=root, in_stream=rpc_in, out_stream=rpc_out)
             responses = [json.loads(ln) for ln in rpc_out.getvalue().splitlines() if ln.strip()]
-            self.assertEqual(len(responses[0]["result"]["tools"]), 8)
+            self.assertEqual(
+                sorted(t["name"] for t in responses[0]["result"]["tools"]),
+                sorted([
+                    "incierge_check_edit_safety", "incierge_record_decision", "incierge_precommit_check",
+                    "incierge_evaluate_question", "incierge_evaluate_zero_touch_gate", "incierge_govern_tool_call",
+                    "incierge_spine_project", "incierge_blind_check_verify", "incierge_sandbox_evaluate",
+                    "incierge_spec_coverage", "incierge_workspace_gc_plan", "incierge_falsify",
+                ]),
+            )
+            self.assertEqual(len(responses[0]["result"]["tools"]), 12)
             self.assertTrue(responses[1]["result"]["isError"])
 
     def test_native_loop_scout_build_post_merge_revert_and_mahoraga(self) -> None:

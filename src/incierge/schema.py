@@ -36,6 +36,9 @@ EXIT_CODE_NOTES: Dict[str, Dict[str, str]] = {
     "broker": {},
     "wag": {"1": "fail: the assertion was rejected (bad signature, expired, wrong audience, unknown issuer or key, alg none)",
             "2": "unmeasurable: the key file, jwks or token could not be read, or a required argument is missing (never a pass)"},
+    "blind-check": {"0": "pass: the packet verdict is pass (pack / sign), or the receipt is valid and its verdict is pass (verify)",
+                    "1": "fail: the verdict is fail, the assertion was rejected, or verify found a tampered / mismatched receipt or packet or a bad signature half",
+                    "2": "unmeasurable: an input is unreadable, empty or malformed, 0 acceptance items, an empty diff or a probe rc 2 (never a pass)"},
 }
 
 _TEXT = {"type": "string", "contentMediaType": "text/plain", "description": "Human-readable lines on stdout."}
@@ -82,6 +85,14 @@ OUTPUTS: Dict[str, Dict[str, Any]] = {
     "wag": {"text": {"type": "string", "description": "issue: the compact JWT (or the form body with --form); jwks: the RFC 7517 document."},
             "json": _doc(["ok", "reason"], ok={"type": "boolean"}, reason={"type": "string"}, iss={"type": "string"}, sub={"type": "string"},
                          aud={}, kid={"type": "string"}, alg={"enum": ["EdDSA", "ES256"]}, jti={"type": "string"}, exp={"type": "integer"})},
+    "blind-check": {"text": _TEXT,
+                    "json": _doc(["action", "result", "rc", "reason"], action={"enum": ["keygen", "pack", "sign", "verify"]},
+                                 result={"enum": ["pass", "fail", "unmeasurable"]}, rc={"enum": [0, 1, 2]}, reason={"type": "string"},
+                                 verdict={"enum": ["pass", "fail", "unmeasurable"]}, packet_digest={"type": "string"},
+                                 dropped_keys={"type": "array", "items": {"type": "string"}},
+                                 uncovered={"type": "array", "items": {"type": "string"}}, checks={"type": "object"},
+                                 components={"type": "object"}, provenance={"type": "object"}, detail={"type": "string"}),
+                    "prescription": True},
     "sandbox": {"text": _TEXT, "json": _doc(["allowed", "reason"], allowed={"type": "boolean"}, reason={"type": "string"},
                                             violation_type={"type": ["string", "null"]})},
 }

@@ -454,6 +454,13 @@ def cmd_wag(args: argparse.Namespace) -> int:
     return wag.run_cli(args)
 
 
+def cmd_blind_check(args: argparse.Namespace) -> int:
+    """`blind-check keygen|pack|sign|verify`: rc 0 pass, 1 fail (tampered / mismatched / verdict fail), 2 unmeasurable."""
+    from incierge import blind_check
+
+    return blind_check.run_cli(args)
+
+
 def _print_doc(doc: dict, as_json: bool) -> None:
     if as_json:
         print(json.dumps(doc, ensure_ascii=False, default=str))
@@ -688,6 +695,32 @@ def build_parser() -> argparse.ArgumentParser:
     p_wag.add_argument("--jwks", default=None, help="verify: local RFC 7517 jwks.json holding the trusted public keys")
     p_wag.add_argument("--trusted-iss", action="append", default=None, help="verify: an issuer to trust (repeatable, at least one)")
     p_wag.set_defaults(func=cmd_wag)
+
+    # blind-check
+    p_bc = subparsers.add_parser("blind-check", help="Blind Diff Check: pack a diff + acceptance items + probe results, sign a hybrid receipt, verify it offline")
+    p_bc.add_argument("action", choices=["keygen", "pack", "sign", "verify"])
+    p_bc.add_argument("--repo", default=".", help="pack: the git repository")
+    p_bc.add_argument("--base", default=None, help="pack: base revision of git diff base..head")
+    p_bc.add_argument("--head", default=None, help="pack: head revision of git diff base..head")
+    p_bc.add_argument("--items", default=None, help="pack: JSON list of acceptance items [{id, kind, text}]")
+    p_bc.add_argument("--probe-results", default=None, help="pack: JSON list of probe results [{id | command, rc}]")
+    p_bc.add_argument("--out", default=None, help="pack: the packet file to create; sign: the receipt file to create (never overwritten)")
+    p_bc.add_argument("--packet", default=None, help="sign / verify: the packet file")
+    p_bc.add_argument("--receipt", default=None, help="verify: the receipt file")
+    p_bc.add_argument("--hybrid-key", default=None, help="keygen: private key file to create (mode 0600); sign: the private key file")
+    p_bc.add_argument("--hybrid-pub", default=None, help="keygen: public key file to create; verify: the public key file")
+    p_bc.add_argument("--hybrid-alg", choices=["ml-dsa-44+ed25519", "ml-dsa-65+ed25519", "ml-dsa-87+ed25519"], default="ml-dsa-65+ed25519", help="keygen: the composite algorithm")
+    p_bc.add_argument("--wag-token", default=None, help="sign: file holding a workload assertion (needs --jwks and --trusted-iss)")
+    p_bc.add_argument("--wag-key", default=None, help="sign: alternatively a wag key file; the assertion is issued locally (needs --iss and --sub)")
+    p_bc.add_argument("--wag-alg", choices=["EdDSA", "ES256"], default="EdDSA", help="sign: algorithm of --wag-key")
+    p_bc.add_argument("--iss", default=None, help="sign: issuer claim for --wag-key")
+    p_bc.add_argument("--sub", default=None, help="sign: workload identifier claim for --wag-key")
+    p_bc.add_argument("--aud", default=None, help="sign: assertion audience (default incierge-blind-check)")
+    p_bc.add_argument("--jwks", default=None, help="sign / verify: local RFC 7517 jwks.json of the trusted issuer keys")
+    p_bc.add_argument("--trusted-iss", action="append", default=None, help="sign / verify: a trusted issuer (repeatable)")
+    p_bc.add_argument("--json", action="store_true", help="Print the result as one JSON document (see --schema)")
+    p_bc.add_argument("--prescription", action="store_true", help="Print only the compact prescription JSON (<=300 tokens; see --schema)")
+    p_bc.set_defaults(func=cmd_blind_check)
 
     # quarantine
     p_qr = subparsers.add_parser("quarantine", help="Apply a patch in a throw-away worktree and run checks there (model-free)")

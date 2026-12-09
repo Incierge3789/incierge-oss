@@ -254,7 +254,7 @@ class TestOpenCoreSubsystems(unittest.TestCase):
             rpc_out = io.StringIO()
             run_guard_mcp_server(repo_root=root, in_stream=rpc_in, out_stream=rpc_out)
             responses = [json.loads(ln) for ln in rpc_out.getvalue().splitlines() if ln.strip()]
-            self.assertEqual(len(responses[0]["result"]["tools"]), 7)
+            self.assertEqual(len(responses[0]["result"]["tools"]), 8)
             self.assertTrue(responses[1]["result"]["isError"])
 
     def test_native_loop_scout_build_post_merge_revert_and_mahoraga(self) -> None:

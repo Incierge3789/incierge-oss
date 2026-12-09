@@ -34,6 +34,8 @@ EXIT_CODE_NOTES: Dict[str, Dict[str, str]] = {
     "sandbox": {"0": "allowed", "2": "blocked by a sandbox rule (the command was not run)"},
     "review": {"2": "refused: the admission check did not pass"},
     "broker": {},
+    "spine": {"1": "fail: the chain is tampered (edited, deleted, reordered or forked row; the first bad seq is named) or the workload assertion was rejected; no projection is made",
+              "2": "unmeasurable: the spine is missing, unreadable or empty (zero rows is not a pass), or an argument is missing or bad (never a pass). project: a valid spine with no row relevant to the paths is rc 0 with rows=[] (nothing known)"},
     "wag": {"1": "fail: the assertion was rejected (bad signature, expired, wrong audience, unknown issuer or key, alg none)",
             "2": "unmeasurable: the key file, jwks or token could not be read, or a required argument is missing (never a pass)"},
 }
@@ -82,6 +84,14 @@ OUTPUTS: Dict[str, Dict[str, Any]] = {
     "wag": {"text": {"type": "string", "description": "issue: the compact JWT (or the form body with --form); jwks: the RFC 7517 document."},
             "json": _doc(["ok", "reason"], ok={"type": "boolean"}, reason={"type": "string"}, iss={"type": "string"}, sub={"type": "string"},
                          aud={}, kid={"type": "string"}, alg={"enum": ["EdDSA", "ES256"]}, jti={"type": "string"}, exp={"type": "integer"})},
+    "spine": {"text": _TEXT,
+              "json": _doc(["ok", "rc", "action"], ok={"type": "boolean"}, rc={"enum": [0, 1, 2]}, action={"enum": ["append", "verify", "project"]},
+                           count={"type": "integer"}, head={"type": "string"}, bad_seq={"type": "integer"}, reason={"type": "string"},
+                           relevant={"type": "integer"}, omitted={"type": "integer"},
+                           rows={"type": "array", "items": _doc(["id", "kind", "path", "text"], id={"type": "string"},
+                                                                 kind={"enum": ["rejected", "verified", "failure"]},
+                                                                 path={"type": "string"}, text={"type": "string"})}),
+              "prescription": True},
     "sandbox": {"text": _TEXT, "json": _doc(["allowed", "reason"], allowed={"type": "boolean"}, reason={"type": "string"},
                                             violation_type={"type": ["string", "null"]})},
 }

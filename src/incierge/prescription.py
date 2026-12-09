@@ -157,6 +157,12 @@ def from_gate(res: Dict[str, Any], args: Any) -> Dict[str, Any]:
     return make("pass", 0, next_step="none: no violations in %d file(s)" % len(res.get("targets") or []))
 
 
+def argparse_like(**kw: Any) -> Any:
+    import argparse
+
+    return argparse.Namespace(**kw)
+
+
 def from_guard(tool: str, arguments: Dict[str, Any], result: Dict[str, Any], is_error: bool) -> Optional[Dict[str, Any]]:
     """From a Guard MCP tool result. Returns None when the call passed (no prescription is needed)."""
     if not is_error:
@@ -186,4 +192,10 @@ def from_guard(tool: str, arguments: Dict[str, Any], result: Dict[str, Any], is_
     if tool == "incierge_evaluate_question":
         return make("fail", 1, "question:%s" % (result.get("matched") or "unnecessary_confirmation"), repro, None,
                     "state the decision and continue without asking")
+    if tool == "incierge_spine_project":
+        from incierge.spine import prescription_for
+
+        paths = arguments.get("paths")
+        shown = ",".join(str(p) for p in paths) if isinstance(paths, list) else ""
+        return prescription_for(dict(result, action="project"), argparse_like(file=arguments.get("file"), paths=shown))
     return make("fail", 1, "%s:error" % tool, repro, None, "fix the call, then retry")

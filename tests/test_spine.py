@@ -18,6 +18,7 @@ import sys
 import tempfile
 import threading
 import unittest
+from unittest import mock
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
 SRC = ROOT / "src"
@@ -87,6 +88,33 @@ class TestAppendAndVerify(Work):
     def test_no_crlf_in_the_hashed_bytes(self):
         self.seed()
         self.assertNotIn(b"\r", pathlib.Path(self.file).read_bytes())
+
+    def test_rows_are_written_through_a_binary_descriptor_on_a_text_mode_platform(self):
+        # Windows opens a descriptor in text mode unless O_BINARY is given, and then writes CRLF. Simulate that platform.
+        flag, modes = 0x40000, {}
+        real_open, real_write = os.open, os.write
+
+        def fake_open(path, flags, mode=0o777):
+            fd = real_open(path, flags & ~flag, mode)
+            modes[fd] = bool(flags & flag)            # True: a binary descriptor
+            return fd
+
+        def fake_write(fd, data):
+            binary = modes.get(fd, True)
+            return real_write(fd, data if binary else data.replace(b"\n", b"\r\n"))
+        with mock.patch.object(os, "O_BINARY", flag, create=True), mock.patch.object(os, "open", fake_open), \
+                mock.patch.object(os, "write", fake_write):
+            self.seed()
+        self.assertTrue(modes)
+        self.assertTrue(any(modes.values()))
+        self.assertNotIn(b"\r", pathlib.Path(self.file).read_bytes())
+        self.assertEqual(spine.verify_file(pathlib.Path(self.file))["ok"], True)
+
+    def test_a_text_mode_descriptor_is_what_the_simulation_catches(self):   # negative control for the test above
+        real_open, real_write = os.open, os.write
+        with mock.patch.object(os, "write", lambda fd, d: real_write(fd, d.replace(b"\n", b"\r\n"))):
+            self.seed()
+        self.assertIn(b"\r", pathlib.Path(self.file).read_bytes())
 
     def test_paths_are_normalized_and_foreign_ones_refused(self):
         rc, out, _ = self.add("rejected", "x", ".\\src\\a.py,src//b.py/")
@@ -198,7 +226,7 @@ class TestAppendAndVerify(Work):
         common = ["--token-file", str(tok), "--jwks", str(jwks), "--aud", "spine-test", "--trusted-iss", "issuer.example"]
         rc, _, _ = self.add("rejected", "tried it", "src/a.py", *common)
         self.assertEqual(rc, 0)
-        raw = pathlib.Path(self.file).read_text(encoding="utf-8")
+        raw = pathlib.Path(self.file).read_bytes().decode("utf-8")
         row = json.loads(raw.strip())
         self.assertEqual(row["workload"], {"iss": "issuer.example", "sub": "worker-7", "kid": signer.kid})
         self.assertNotIn(token, raw)

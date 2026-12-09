@@ -255,7 +255,7 @@ def append_row(path: Path, kind: str, text: str, raw_paths: Sequence[str], *, ro
                     return _public(res)
                 seq, prev = res["count"] + 1, res["head"]
             row = build_row(seq, prev, kind, paths, text, ts, cmd, rc, signature, workload)
-            fd = os.open(str(path), os.O_WRONLY | os.O_APPEND | os.O_CREAT, 0o644)
+            fd = os.open(str(path), os.O_WRONLY | os.O_APPEND | os.O_CREAT | getattr(os, "O_BINARY", 0), 0o644)
             try:
                 os.write(fd, encode_row(row))  # one write of one whole line, under the lock
                 os.fsync(fd)

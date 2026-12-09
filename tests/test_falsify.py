@@ -48,7 +48,7 @@ class Tmp(unittest.TestCase):
     def write(self, name, text):
         p = self.dir / name
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text, encoding="utf-8")
+        p.write_text(text, encoding="utf-8", newline="")
         return p
 
 
@@ -358,7 +358,7 @@ class TestMutate(Tmp):
 
     def test_uncommitted_state_is_what_is_tested(self):
         r = self.repo(mod='def classify(n):\n    return "broken"\n')
-        (r / "mod.py").write_text(MOD, encoding="utf-8")      # fixed in the working tree, not committed
+        (r / "mod.py").write_text(MOD, encoding="utf-8", newline="")      # fixed in the working tree, not committed
         doc = falsify.mutate_check(str(r / "mod.py"), cmd("check_mod.py"))
         self.assertEqual((doc["rc"], doc["isolation"]), (0, "worktree"), doc)
         self.assertEqual((r / "mod.py").read_text(encoding="utf-8"), MOD)
@@ -368,8 +368,8 @@ class TestMutate(Tmp):
                  'assert not os.path.exists("gone.txt")\nassert mod.classify(-1) == "neg"\nassert mod.classify(2) == "pos"\n')
         r = g.make_repo({"mod.py": MOD, "helper.py": "VALUE = 1\n", "gone.txt": "x\n", "check_mod.py": probe})
         self.addCleanup(lambda: shutil.rmtree(str(r), ignore_errors=True))
-        (r / "helper.py").write_text("VALUE = 5\n", encoding="utf-8")     # modified, not committed
-        (r / "extra.txt").write_text("new\n", encoding="utf-8")           # untracked
+        (r / "helper.py").write_text("VALUE = 5\n", encoding="utf-8", newline="")     # modified, not committed
+        (r / "extra.txt").write_text("new\n", encoding="utf-8", newline="")           # untracked
         (r / "gone.txt").unlink()                                          # deleted, not committed
         doc = falsify.mutate_check(str(r / "mod.py"), cmd("check_mod.py"), max_mutants=4)
         self.assertEqual((doc["rc"], doc["baseline"]), (0, "pass"), doc)

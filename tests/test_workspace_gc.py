@@ -41,15 +41,26 @@ def real(p):
 
 
 def age_tree(path, hours=10.0):
-    """Make everything under ``path`` (and ``path`` itself) look ``hours`` old."""
+    """Make everything under ``path`` (and ``path`` itself) look ``hours`` old. A platform without
+    ``utime(follow_symlinks=False)`` (Windows) is not allowed to turn this into a silent no-op: the result is checked."""
     t = time.time() - hours * 3600
+    nofollow = os.utime in os.supports_follow_symlinks
+
+    def touch(p):
+        if os.path.islink(p):
+            if nofollow:
+                os.utime(p, (t, t), follow_symlinks=False)
+        else:
+            os.utime(p, (t, t))
     for dp, dns, fns in os.walk(str(path)):
         for n in dns + fns:
             try:
-                os.utime(os.path.join(dp, n), (t, t), follow_symlinks=False)
-            except (OSError, NotImplementedError):
+                touch(os.path.join(dp, n))
+            except OSError:
                 pass
-        os.utime(dp, (t, t))
+        touch(dp)
+    if os.lstat(str(path)).st_mtime > t + 60:
+        raise AssertionError("age_tree did not age %s" % path)
 
 
 def dead_pid():
@@ -114,6 +125,63 @@ class TestLiveness(unittest.TestCase):
     def test_unparseable_or_nonpositive_pid_is_unknown(self):
         for bad in (0, -5, "x", None):
             self.assertEqual(gc.pid_state(bad), gc.UNKNOWN)
+
+    def _fake_k32(self, handle, exit_code=None, get_exit_ok=True):
+        closed = []
+
+        class K32:
+            def OpenProcess(self, access, inherit, pid):
+                return handle
+
+            def GetExitCodeProcess(self, h, ref):
+                if exit_code is not None:
+                    ref._obj.value = exit_code
+                return 1 if get_exit_ok else 0
+
+            def CloseHandle(self, h):
+                closed.append(h)
+                return 1
+        return K32(), closed
+
+    def win(self, handle, err=0, exit_code=None, get_exit_ok=True):
+        k32, closed = self._fake_k32(handle, exit_code, get_exit_ok)
+        return gc._pid_state_windows(4242, kernel32=k32, get_last_error=lambda: err), closed
+
+    def test_windows_no_handle_invalid_parameter_is_dead(self):          # positive control: dead stays dead
+        self.assertEqual(self.win(None, err=87)[0], gc.DEAD)
+
+    def test_windows_no_handle_access_denied_is_alive(self):
+        self.assertEqual(self.win(None, err=5)[0], gc.ALIVE)
+
+    def test_windows_no_handle_other_error_is_unknown_and_protects(self):  # unmeasurable control
+        st = self.win(None, err=1450)[0]
+        self.assertEqual(st, gc.UNKNOWN)
+        self.assertIs(gc.holder_protects(st), True)
+        self.assertEqual(self.win(None, err=0)[0], gc.UNKNOWN)
+
+    def test_windows_exit_code_decides_and_the_handle_is_closed(self):
+        st, closed = self.win(1234, exit_code=259)                      # negative control: still active
+        self.assertEqual((st, closed), (gc.ALIVE, [1234]))
+        st, closed = self.win(1234, exit_code=0)
+        self.assertEqual((st, closed), (gc.DEAD, [1234]))
+        self.assertEqual(self.win(1234, exit_code=3221225786)[0], gc.DEAD)
+
+    def test_windows_unreadable_exit_code_is_unknown(self):
+        st, closed = self.win(1234, get_exit_ok=False)
+        self.assertEqual((st, closed), (gc.UNKNOWN, [1234]))
+
+    def test_windows_failing_api_is_unknown(self):
+        class Broken:
+            def OpenProcess(self, *a):
+                raise OSError("no kernel32")
+        self.assertEqual(gc._pid_state_windows(4242, kernel32=Broken(), get_last_error=lambda: 0), gc.UNKNOWN)
+
+    def test_age_tree_really_ages(self):
+        with tempfile.TemporaryDirectory() as d:
+            (pathlib.Path(d) / "sub").mkdir()
+            (pathlib.Path(d) / "sub" / "f").write_text("x", encoding="utf-8")
+            age_tree(d, 5.0)
+            self.assertLess(os.lstat(os.path.join(d, "sub", "f")).st_mtime, time.time() - 4 * 3600)
 
     @unittest.skipIf(not POSIX, "POSIX os.kill semantics")
     def test_permission_error_is_alive_not_dead(self):

@@ -83,23 +83,50 @@ def pid_state(pid: Any) -> str:
     return ALIVE
 
 
-def _pid_state_windows(pid: int) -> str:  # pragma: no cover - exercised on Windows only
+_ERROR_ACCESS_DENIED = 5
+_ERROR_INVALID_PARAMETER = 87
+_STILL_ACTIVE = 259
+_PROCESS_QUERY_LIMITED_INFORMATION = 0x1000
+
+
+def _load_kernel32() -> Any:  # pragma: no cover - exercised on Windows only
+    """kernel32 with typed calls. ``use_last_error`` makes ``ctypes.get_last_error`` the one reliable error source."""
+    import ctypes
+    from ctypes import wintypes
+    k32 = ctypes.WinDLL("kernel32", use_last_error=True)  # type: ignore[attr-defined]
+    k32.OpenProcess.argtypes = [wintypes.DWORD, wintypes.BOOL, wintypes.DWORD]
+    k32.OpenProcess.restype = ctypes.c_void_p
+    k32.GetExitCodeProcess.argtypes = [ctypes.c_void_p, ctypes.POINTER(wintypes.DWORD)]
+    k32.GetExitCodeProcess.restype = wintypes.BOOL
+    k32.CloseHandle.argtypes = [ctypes.c_void_p]
+    k32.CloseHandle.restype = wintypes.BOOL
+    return k32
+
+
+def _pid_state_windows(pid: int, kernel32: Any = None, get_last_error: Any = None) -> str:
+    """Windows liveness: no handle + ERROR_INVALID_PARAMETER is dead, no handle + ACCESS_DENIED is a foreign live
+    process, a handle is read through its exit code (STILL_ACTIVE is alive). Anything else is ``unknown``.
+    ``kernel32`` and ``get_last_error`` are injectable so the decision is testable on any OS."""
     try:
         import ctypes
-        kernel32 = ctypes.windll.kernel32  # type: ignore[attr-defined]
-        handle = kernel32.OpenProcess(0x1000, False, pid)  # PROCESS_QUERY_LIMITED_INFORMATION
+        if kernel32 is None:
+            kernel32 = _load_kernel32()
+        if get_last_error is None:
+            get_last_error = ctypes.get_last_error  # type: ignore[attr-defined]
+        handle = kernel32.OpenProcess(_PROCESS_QUERY_LIMITED_INFORMATION, False, pid)
         if not handle:
-            err = kernel32.GetLastError()
-            if err == 87:      # ERROR_INVALID_PARAMETER: no such process
+            err = get_last_error()
+            if err == _ERROR_INVALID_PARAMETER:
                 return DEAD
-            if err == 5:       # ERROR_ACCESS_DENIED: exists under another account
+            if err == _ERROR_ACCESS_DENIED:
                 return ALIVE
             return UNKNOWN
         try:
-            code = ctypes.c_ulong(0)
+            from ctypes import wintypes
+            code = wintypes.DWORD(0)
             if not kernel32.GetExitCodeProcess(handle, ctypes.byref(code)):
                 return UNKNOWN
-            return ALIVE if code.value == 259 else DEAD   # STILL_ACTIVE
+            return ALIVE if code.value == _STILL_ACTIVE else DEAD
         finally:
             kernel32.CloseHandle(handle)
     except Exception:  # noqa: BLE001 - any failure is "cannot tell", which protects

@@ -75,7 +75,7 @@ class Pipeline(unittest.TestCase):
 
     def put(self, name, text):
         p = self.dir / name
-        p.write_text(text, encoding="utf-8")
+        p.write_text(text, encoding="utf-8", newline="")
         return str(p)
 
     def pack(self, probes_rc=0):
@@ -157,8 +157,8 @@ class Pipeline(unittest.TestCase):
         self.assertEqual(js(so)["rows"][0]["path"], "app/greet.txt")
         rc, so = run(["spine", "project", *base, "--paths", "elsewhere/z.py", "--json"])
         self.assertEqual((rc, js(so)["rows"]), (0, []))                   # nothing known is rc 0 with no rows
-        text = pathlib.Path(spine).read_text(encoding="utf-8")
-        pathlib.Path(spine).write_text(text.replace("rejected", "verified", 1), encoding="utf-8")
+        raw = pathlib.Path(spine).read_bytes()
+        pathlib.Path(spine).write_bytes(raw.replace(b"rejected", b"verified", 1))
         self.assertEqual(run(["spine", "verify", *base, "--json"])[0], 1)  # negative control: an edited row
         self.assertEqual(run(["spine", "project", *base, "--paths", "app/greet.txt", "--json"])[0], 1)
 

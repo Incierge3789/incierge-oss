@@ -33,7 +33,7 @@ def make_repo(files=None):
     for rel, text in (files or {"README.md": "hello\n"}).items():
         p = d / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_text(text, encoding="utf-8")
+        p.write_text(text, encoding="utf-8", newline="")
     git(d, "add", "-A")
     git(d, "commit", "-q", "-m", "base")
     return d
@@ -42,7 +42,7 @@ def make_repo(files=None):
 def commit_file(repo, rel, text, msg="change"):
     p = pathlib.Path(repo) / rel
     p.parent.mkdir(parents=True, exist_ok=True)
-    p.write_text(text, encoding="utf-8")
+    p.write_text(text, encoding="utf-8", newline="")
     git(repo, "add", "-A")
     git(repo, "commit", "-q", "-m", msg)
     return git(repo, "rev-parse", "HEAD")

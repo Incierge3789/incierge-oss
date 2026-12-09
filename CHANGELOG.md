@@ -12,6 +12,12 @@ a minor version may contain breaking changes; they are listed under **Changed** 
 - `incierge install-hooks` also installs the bundled `SKILL.md` as an agent skill: `.claude/skills/incierge/SKILL.md` for
   Claude Code and `.agents/skills/incierge/SKILL.md` for Cursor, Codex and Antigravity. A skill file you edited is kept; the result lists
   every skill path with its status (`written`, `unchanged`, `kept_edited`, `dry_run`, `unreadable`).
+- `incierge wag keygen|jwks|issue|verify`: short-lived workload identity assertions (RFC 7523 `jwt-bearer` shape; claims
+  `iss` `sub` `aud` `exp` `iat` `jti`; `EdDSA` and `ES256`) issued and verified offline against a local RFC 7517
+  `jwks.json`, standard library only. `jwks` exports public keys only, deterministically, with the RFC 7638 thumbprint
+  as `kid`. A bit-flipped signature, an expired `exp`, a wrong `aud`, an unknown `iss` or `kid` and an `alg: none`
+  header are all rc 1; a missing, unreadable or empty key set is rc 2, never a pass. Shared test vectors live in
+  `tests/fixtures/wag_vectors.json`.
 
 ### Changed
 - `llms.txt` describes the tools in developer-runtime words only.

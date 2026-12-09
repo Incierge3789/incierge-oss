@@ -36,6 +36,8 @@ EXIT_CODE_NOTES: Dict[str, Dict[str, str]] = {
     "broker": {},
     "wag": {"1": "fail: the assertion was rejected (bad signature, expired, wrong audience, unknown issuer or key, alg none)",
             "2": "unmeasurable: the key file, jwks or token could not be read, or a required argument is missing (never a pass)"},
+    "falsify": {"1": "fail: a check that cannot fail was found (static), or a mutant survived the test run (mutate)",
+                "2": "unmeasurable: nothing readable was scanned (0 files / 0 checks), the baseline test run fails, there is no mutable site, or the run could not start (never a pass)"},
 }
 
 _TEXT = {"type": "string", "contentMediaType": "text/plain", "description": "Human-readable lines on stdout."}
@@ -82,6 +84,20 @@ OUTPUTS: Dict[str, Dict[str, Any]] = {
     "wag": {"text": {"type": "string", "description": "issue: the compact JWT (or the form body with --form); jwks: the RFC 7517 document."},
             "json": _doc(["ok", "reason"], ok={"type": "boolean"}, reason={"type": "string"}, iss={"type": "string"}, sub={"type": "string"},
                          aud={}, kid={"type": "string"}, alg={"enum": ["EdDSA", "ES256"]}, jti={"type": "string"}, exp={"type": "integer"})},
+    "falsify": {"text": _TEXT,
+                "json": _doc(["action", "rc", "result", "why"], action={"enum": ["static", "mutate"]}, rc={"enum": [0, 1, 2]},
+                             result={"enum": ["pass", "fail", "unmeasurable"]}, why={"type": "string"},
+                             files_scanned={"type": "integer"}, units={"type": "integer"}, finding_count={"type": "integer"},
+                             findings={"type": "array", "items": _doc(["rule", "file", "line", "text"], rule={"type": "string"},
+                                                                      file={"type": "string"}, line={"type": "integer"}, text={"type": "string"})},
+                             unparseable={"type": "array", "items": {"type": "string"}},
+                             isolation={"enum": ["worktree", "copy", ""]}, baseline={"type": "string"}, total={"type": "integer"},
+                             killed={"type": "integer"}, survived={"type": "integer"}, errors={"type": "integer"},
+                             mutants={"type": "array", "items": _doc(["id", "line", "op", "status"], id={"type": "integer"}, line={"type": "integer"},
+                                                                     op={"type": "string"}, detail={"type": "string"},
+                                                                     status={"enum": ["killed", "survived", "error"]})},
+                             survivors={"type": "array", "items": {"type": "string"}}),
+                "prescription": True},
     "sandbox": {"text": _TEXT, "json": _doc(["allowed", "reason"], allowed={"type": "boolean"}, reason={"type": "string"},
                                             violation_type={"type": ["string", "null"]})},
 }

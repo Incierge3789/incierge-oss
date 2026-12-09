@@ -425,7 +425,63 @@ GUARD_TOOLS_SCHEMA: List[Dict[str, Any]] = [
             "required": ["command"],
         },
     },
+    {
+        "name": "incierge_falsify",
+        "description": "Falsification Probe: static = find checks that cannot fail in Python test / checker files; mutate = run a bounded mutation run of one target file against a test command in an isolated copy. Result carries the compact prescription; isError when not a pass (fail or unmeasurable).",
+        "inputSchema": {
+            "type": "object",
+            "properties": {
+                "action": {"type": "string", "enum": ["static", "mutate"]},
+                "path": {"type": "string", "description": "static: file or directory, relative to the repository root"},
+                "target": {"type": "string", "description": "mutate: the Python file to mutate"},
+                "test": {"type": "string", "description": "mutate: test command (exit 0 = pass); refused when the command sandbox blocks it"},
+                "max_mutants": {"type": "integer", "default": 20},
+                "seed": {"type": "integer", "default": 0},
+                "timeout": {"type": "number", "default": 120},
+            },
+            "required": ["action"],
+        },
+    },
 ]
+
+
+def _dispatch_falsify(repo_root: pathlib.Path, arguments: Dict[str, Any]) -> Dict[str, Any]:
+    """`incierge_falsify`: paths stay inside the repository; the mutate test command passes the command sandbox first."""
+    from incierge import falsify
+
+    def inside(rel: Any) -> Optional[str]:
+        p = (repo_root / str(rel or "")).resolve()
+        try:
+            p.relative_to(repo_root.resolve())
+        except ValueError:
+            return None
+        return str(p)
+
+    action = str(arguments.get("action") or "")
+    try:
+        if action == "static":
+            path = inside(arguments.get("path"))
+            doc = falsify.static_check(path) if path and arguments.get("path") else {
+                "action": "static", "path": str(arguments.get("path") or ""), "rc": 2, "result": "unmeasurable",
+                "files_scanned": 0, "findings": [], "why": "path is missing or outside the repository"}
+        elif action == "mutate":
+            target, test = inside(arguments.get("target")), str(arguments.get("test") or "")
+            sbx = evaluate_command(test) if test else None
+            if not target or not arguments.get("target") or not test or (sbx is not None and not sbx.allowed):
+                doc = {"action": "mutate", "target": str(arguments.get("target") or ""), "test": test, "max_mutants": 0,
+                       "seed": 0, "rc": 2, "result": "unmeasurable", "survivors": [],
+                       "why": "target or test missing, target outside the repository, or the command is blocked"}
+            else:
+                doc = falsify.mutate_check(target, test, max_mutants=int(arguments.get("max_mutants", 20)),
+                                           seed=int(arguments.get("seed", 0)), timeout=float(arguments.get("timeout", 120)))
+        else:
+            doc = {"action": "static", "path": "", "rc": 2, "result": "unmeasurable", "findings": [],
+                   "why": "action must be static or mutate"}
+    except (TypeError, ValueError) as exc:
+        doc = {"action": action or "static", "path": "", "rc": 2, "result": "unmeasurable", "findings": [],
+               "why": "bad argument (%s)" % type(exc).__name__}
+    doc = dict(doc, prescription=falsify.to_prescription(doc))
+    return {"isError": doc["rc"] != 0, "result": doc}
 
 
 def dispatch_guard_tool(
@@ -507,6 +563,9 @@ def dispatch_guard_tool(
                 "reason": sbx.reason,
             },
         }
+
+    if tool_name == "incierge_falsify":
+        return _dispatch_falsify(repo_root, arguments)
 
     raise KeyError(f"Unknown Guard MCP tool: {tool_name}")
 

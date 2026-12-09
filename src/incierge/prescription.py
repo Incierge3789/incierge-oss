@@ -164,6 +164,8 @@ def from_guard(tool: str, arguments: Dict[str, Any], result: Dict[str, Any], is_
     keep = ("file_path", "files", "command", "text", "tool_name", "action_description")
     repro = "tools/call %s %s" % (tool, json.dumps({k: v for k, v in (arguments or {}).items() if k in keep},
                                                     separators=(",", ":"), ensure_ascii=True))
+    if tool == "incierge_falsify" and isinstance(result.get("prescription"), dict):
+        return result["prescription"]
     if tool == "incierge_precommit_check":
         viol, unm = result.get("violations") or [], result.get("unmeasurable") or []
         prot = result.get("protected_failures") or []

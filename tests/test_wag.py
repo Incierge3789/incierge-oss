@@ -179,7 +179,8 @@ class TestCliContract(Workdir):
                 key = str(self.dir / ("k-" + alg))
                 rc, out, _ = run(["wag", "keygen", "--alg", alg, "--key-file", key])
                 self.assertEqual(rc, 0)
-                self.assertEqual(oct(os.stat(key).st_mode & 0o777), "0o600")
+                if os.name != "nt":  # Windows has no POSIX mode bits: os.open(..., 0o600) reads back as 0o666 there
+                    self.assertEqual(oct(os.stat(key).st_mode & 0o777), "0o600")
                 rc2, _, _ = run(["wag", "keygen", "--alg", alg, "--key-file", key])
                 self.assertEqual(rc2, 2, "keygen must not overwrite an existing key file")
                 rc, jwks_text, _ = run(["wag", "jwks", "--alg", alg, "--key-file", key])

@@ -612,5 +612,40 @@ class TestLoopScanAlias(unittest.TestCase):
             self.assertEqual(self._run("defect-scan", obs)[1]["promoted_count"], 0, "negative control: one is not")
 
 
+class TestMcpDocConsistency(unittest.TestCase):
+    """llms.txt and both MCP tutorials must agree with GUARD_TOOLS_SCHEMA."""
+
+    @staticmethod
+    def _check_doc(text: str, tool_names: list[str], require_table_count: bool) -> list[str]:
+        n = len(tool_names)
+        missing = [name for name in tool_names if f"`{name}`" not in text]
+        errors = [f"missing {m}" for m in missing]
+        if require_table_count and f"| `incierge-mcp` | {n} |" not in text:
+            errors.append(f"expected table tool count {n}")
+        return errors
+
+    def test_tutorials_and_llms_match_guard_tools_schema(self) -> None:
+        from incierge.guard.mcp_server import GUARD_TOOLS_SCHEMA
+
+        repo_root = pathlib.Path(__file__).resolve().parent.parent
+        tool_names = [t["name"] for t in GUARD_TOOLS_SCHEMA]
+        self.assertGreaterEqual(len(tool_names), 12)
+
+        for rel, has_table in [
+            ("llms.txt", False),
+            ("docs/mcp_tutorial.md", True),
+            ("docs/ja/MCP_TUTORIAL.md", True),
+        ]:
+            txt = (repo_root / rel).read_text(encoding="utf-8")
+            self.assertEqual(self._check_doc(txt, tool_names, has_table), [], f"drift in {rel}")
+
+        # Negative control: dropping one tool or keeping stale "| 7 |" is caught.
+        stale = "| Guard MCP | `incierge guard-mcp --repo <dir>` | `incierge-mcp` | 7 |\n" + "\n".join(
+            f"`{name}`" for name in tool_names[:-1]
+        )
+        neg_errors = self._check_doc(stale, tool_names, True)
+        self.assertEqual(len(neg_errors), 2)
+
+
 if __name__ == "__main__":
     unittest.main()

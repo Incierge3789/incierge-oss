@@ -8,7 +8,7 @@ have zero dependencies:
 | Server | Launch command | Console script | Tools |
 |---|---|---|---|
 | Sandbox MCP | `incierge sandbox mcp` | `incierge-sandbox-mcp` | 2 (`sandbox_evaluate_command`, `sandbox_intercept_tool`) |
-| Guard MCP | `incierge guard-mcp --repo <dir>` | `incierge-mcp` | 7 |
+| Guard MCP | `incierge guard-mcp --repo <dir>` | `incierge-mcp` | 12 |
 
 Neither server executes commands. They only return a decision; the client or agent decides what to
 do with it. Both are lexical / keyword checks, not an isolation boundary (see the README limits).
@@ -113,6 +113,11 @@ script takes no arguments and governs the current working directory.
 | `incierge_evaluate_zero_touch_gate` | `action_description` (required), `reversible?: boolean` (default true) | Keyword and sandbox check for whether an action should stop for a human. |
 | `incierge_govern_tool_call` | `tool_name` (required), `tool_args?: object`, `runtime?: string` | Runs a proposed Bash / Write / Edit / Read call through the PreToolUse checks. |
 | `incierge_sandbox_evaluate` | `command` (required) | The command sandbox (conditions 1-5) on a command string. |
+| `incierge_spec_coverage` | `spec_text`, `evidence: string[]` (required) | Full-Item Coverage Check: decomposes a Markdown spec into requirement / acceptance items and checks that evidence texts cover every item (0 items is unmeasurable, never a pass). |
+| `incierge_falsify` | `action: "static" \| "mutate"` (required), `path?: string`, `target?: string`, `test?: string`, `max_mutants?: integer` (default `20`), `seed?: integer` (default `0`), `timeout?: number` (default `120`) | Falsification Probe: finds checks that cannot fail in Python test / checker files (`static`) or runs a bounded mutation run of one target file in an isolated copy (`mutate`). |
+| `incierge_blind_check_verify` | `receipt`, `packet`, `hybrid_pub` (required), `jwks?: string`, `trusted_iss?: string[]` | Blind Diff Check (offline): verifies a signed receipt against its blind packet (digest, recomputed verdict, both hybrid ML-DSA + Ed25519 signature halves, optional JWKS provenance). |
+| `incierge_spine_project` | `paths: string[]` (required), `budget?: integer` (default `300`), `file?: string` | Read-only Scoped State Spine: verifies the hash chain (`.incierge/spine.jsonl`) and returns the minimal rejected / failure / verified rows relevant to changed paths within a token budget. |
+| `incierge_workspace_gc_plan` | `repo?: string`, `tmp_roots?: string[]`, `min_age?: string` (default `"6h"`) | Dry-run Workspace GC plan: lists finished git worktrees, orphan lock files, and temporary build areas that could be reclaimed, plus live holders protecting the rest. Never deletes. |
 
 Results use the same `content` / `isError` envelope. Real examples:
 

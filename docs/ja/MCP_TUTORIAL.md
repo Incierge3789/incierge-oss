@@ -7,7 +7,7 @@ MCP 互換のクライアントから使えます。どちらも標準ライブ�
 | サーバー | 起動コマンド | console script | ツール数 |
 |---|---|---|---|
 | Sandbox MCP | `incierge sandbox mcp` | `incierge-sandbox-mcp` | 2（`sandbox_evaluate_command`, `sandbox_intercept_tool`） |
-| Guard MCP | `incierge guard-mcp --repo <dir>` | `incierge-mcp` | 7 |
+| Guard MCP | `incierge guard-mcp --repo <dir>` | `incierge-mcp` | 12 |
 
 どちらのサーバーもコマンドを実行しません。判定結果を返すだけで、その後どうするかはクライアントやエージェント側が決めます。
 どちらも字句・キーワードによる検査で、隔離境界ではありません（README の限界の節を参照）。
@@ -110,6 +110,11 @@ printf '%s\n' '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}' \
 | `incierge_evaluate_zero_touch_gate` | `action_description`（必須）, `reversible?: boolean`（既定 true） | 人間に止めるべき操作かを、キーワードとサンドボックスで判定。 |
 | `incierge_govern_tool_call` | `tool_name`（必須）, `tool_args?: object`, `runtime?: string` | 提案された Bash / Write / Edit / Read の呼び出しを PreToolUse と同じ検査にかける。 |
 | `incierge_sandbox_evaluate` | `command`（必須） | コマンド文字列に対するコマンドサンドボックス（条件 1〜5）。 |
+| `incierge_spec_coverage` | `spec_text`, `evidence: string[]`（必須） | Full-Item Coverage Check: Markdown 仕様を要件・受入項目に分解し、証跡テキストが全項目を覆っているか検査（0 項目は unmeasurable であり pass にはならない）。 |
+| `incierge_falsify` | `action: "static" \| "mutate"`（必須）, `path?: string`, `target?: string`, `test?: string`, `max_mutants?: integer`（既定 `20`）, `seed?: integer`（既定 `0`）, `timeout?: number`（既定 `120`） | Falsification Probe: Python のテスト・検査器から失敗し得ない恒真検査を検出（`static`）、または隔離コピー内で単一対象ファイルの制限付きミューテーションを実行（`mutate`）。 |
+| `incierge_blind_check_verify` | `receipt`, `packet`, `hybrid_pub`（必須）, `jwks?: string`, `trusted_iss?: string[]` | Blind Diff Check（オフライン）: 署名済み receipt を blind packet と照合（ダイジェスト、verdict 再計算、ML-DSA + Ed25519 ハイブリッド署名両半分、任意の JWKS provenance）。 |
+| `incierge_spine_project` | `paths: string[]`（必須）, `budget?: integer`（既定 `300`）, `file?: string` | 読み取り専用 Scoped State Spine: ハッシュ連鎖（`.incierge/spine.jsonl`）を検証し、変更パスに関連する棄却・失敗・検証済み行をトークン予算内で最小射影して返す。 |
+| `incierge_workspace_gc_plan` | `repo?: string`, `tmp_roots?: string[]`, `min_age?: string`（既定 `"6h"`） | Workspace GC の dry-run 計画: 回収可能な完了済み git worktree・孤児 lock・一時ビルド領域と、生存プロセスが保持中の保護対象を列挙する（削除は行わない）。 |
 
 結果は同じ `content` / `isError` の形です。実際の例:
 

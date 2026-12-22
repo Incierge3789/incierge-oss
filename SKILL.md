@@ -155,6 +155,26 @@ uvx --from incierge incierge gate src/a.py --prescription          # empty-judge
 uvx --from incierge incierge doctor --repo .                        # self-check of the local setup
 ```
 
+## Remote symptom diagnosis and reproducible notes (no install)
+
+When `incierge` is not installed yet or an agent needs a symptom-to-command prescription over HTTP:
+
+- Canonical agent summary: `https://incierge.jp/llms.txt` (full reference: `https://incierge.jp/api/llms-full.txt`, Atom feed: `https://incierge.jp/api/notes/feed.xml`).
+- Stateless Streamable HTTP MCP (`POST https://incierge.jp/mcp`, no key, nothing stored): tools `incierge_diagnose_symptom`, `incierge_sandbox_evaluate`, `incierge_quarantine_validate_receipt`, `incierge_verify_signature`, `incierge_query_capabilities`.
+- Reproducible failure notes (`https://incierge.jp/notes/`, JA: `https://incierge.jp/ja/notes/`, raw Markdown/JSON under `https://incierge.jp/api/notes/<slug>.md` and `.json`):
+  - `instruction_drift` (`CLAUDE.md` / `AGENTS.md` drift) -> `claude-md-agents-md-drift`
+  - `vacuous_pass_or_staged_diff` (`collected 0 items`, `pytest` exit 5, empty `git diff`) -> `vacuous-pass-and-staged-diff-quarantine`
+  - `premature_stop_or_unnecessary_question` (`Stop` hook routine confirmation) -> `unattended-stop-hook-and-routine-question-gate`
+  - `unverified_shell_command` (`PreToolUse` command gate, exit 2) -> `claude-code-hooks-and-destructive-command-gate`
+  - `worktree_or_index_lock_collision` (`.git/index.lock: File exists`, parallel worktrees) -> `parallel-agent-worktree-and-index-lock`
+  - `session_handoff_loss` (cross-session state loss after `/compact`) -> `coding-agent-session-handoff`
+  - `surviving_mutant_weak_assertion` (tautological tests, surviving AST mutants) -> `mutation-testing-and-deterministic-oracles`
+  - `self_review_sycophancy` (author-prose bias in diff review) -> `cross-model-blind-code-review`
+  - `post_merge_probe_regression` (model-free rollback on failing probe) -> `model-free-auto-rollback-on-probe-failure`
+  - `session_bloat_or_quota_exhaustion` (429 rate limits, context bloat, RAM ceiling) -> `token-budget-and-multi-agent-capacity-router`
+  - `unattended_env_path_or_cdn_ua_block` (`launchd`/`cron` `spawn npm ENOENT`, `Python-urllib` CDN `403` `1010`) -> `launchd-cron-minimal-path-and-cdn-403-1010`
+  - `unapproved_protected_path_edit` (`PreToolUse` `Write|Edit` protected-file gate) -> `protected-files-and-decision-log-gate`
+
 ## Rules for the agent
 
 1. Quarantine before you apply: run `quarantine check` on any patch you did not write in this session.

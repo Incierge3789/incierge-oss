@@ -2,7 +2,7 @@
   "$schema": "https://static.modelcontextprotocol.io/schemas/2025-10-17/server.schema.json",
   "name": "io.github.incierge3789/incierge",
   "title": "incierge Guard & Semantic Sandbox",
-  "description": "Zero-dependency Guard MCP for AI coding agents: sandbox gates, path checks, hash-chained decisions.",
+  "description": "Zero-dependency 12-tool local stdio Guard MCP and 5-tool stateless remote HTTP MCP (https://incierge.jp/mcp) for AI coding agents: command gates, protected-path checks, hash-chained decisions, receipt checks, and failure symptom diagnosis.",
   "version": "0.5.0",
   "websiteUrl": "https://incierge.jp/oss/",
   "repository": {

@@ -61,10 +61,36 @@ incierge spine append|verify|project --paths a/b.py     # Scoped State Spine: ha
 incierge workspace-gc plan --repo . --tmp-root /tmp/x   # Workspace GC: `run` reclaims, `--if-needed` acts only when space is short
 ```
 
+## Stateless Hosted Remote MCP & Verify API (Zero Install, Zero Auth)
+
+- Streamable HTTP MCP: `https://incierge.jp/mcp` (`{"transport":"streamable-http","url":"https://incierge.jp/mcp","authentication":"none"}`) — exposes `incierge_diagnose_symptom`, `incierge_sandbox_evaluate`, `incierge_quarantine_validate_receipt`, `incierge_verify_signature`, `incierge_query_capabilities`. Nothing is stored, executed, or echoed.
+- Single-shot HTTP Verify API: `POST https://incierge.jp/api/verify` (accepts quarantine receipts, check results, or command strings as JSON).
+
+## Reproducible Technical Notes & Symptom Prescriptions (`https://incierge.jp/notes/` & `https://incierge.jp/ja/notes/`)
+
+Every note below pairs a reproducible command check against PyPI `incierge` with stated limits and default-client-safe Markdown/JSON endpoints (`Python-urllib` accepted on `/llms.txt` and `/api/*`):
+
+- `claude-md-agents-md-drift` (`instruction_drift`): `CLAUDE.md` / `AGENTS.md` rule drift -> `https://incierge.jp/api/notes/claude-md-agents-md-drift.md` (JA: `.ja.md`, HTML: `https://incierge.jp/notes/claude-md-agents-md-drift/`)
+- `vacuous-pass-and-staged-diff-quarantine` (`vacuous_pass_or_staged_diff`): `pytest` `collected 0 items` (exit 5) & staged `git diff` traps -> `https://incierge.jp/api/notes/vacuous-pass-and-staged-diff-quarantine.md`
+- `unattended-stop-hook-and-routine-question-gate` (`premature_stop_or_unnecessary_question`): `Stop` hook filtering routine confirmation prompts -> `https://incierge.jp/api/notes/unattended-stop-hook-and-routine-question-gate.md`
+- `claude-code-hooks-and-destructive-command-gate` (`unverified_shell_command`): `PreToolUse` exit 2 shell command gate -> `https://incierge.jp/api/notes/claude-code-hooks-and-destructive-command-gate.md`
+- `parallel-agent-worktree-and-index-lock` (`worktree_or_index_lock_collision`): `.git/index.lock: File exists` & parallel `git worktree` cleanup -> `https://incierge.jp/api/notes/parallel-agent-worktree-and-index-lock.md`
+- `coding-agent-session-handoff` (`session_handoff_loss`): cross-session state loss after context compaction -> `https://incierge.jp/api/notes/coding-agent-session-handoff.md`
+- `mutation-testing-and-deterministic-oracles` (`surviving_mutant_weak_assertion`): surviving Python AST mutants & tautological assertions -> `https://incierge.jp/api/notes/mutation-testing-and-deterministic-oracles.md`
+- `cross-model-blind-code-review` (`self_review_sycophancy`): blind diff verification without commit-message bias -> `https://incierge.jp/api/notes/cross-model-blind-code-review.md`
+- `model-free-auto-rollback-on-probe-failure` (`post_merge_probe_regression`): model-free git rollback on failing health probe (exit 3 recovered) -> `https://incierge.jp/api/notes/model-free-auto-rollback-on-probe-failure.md`
+- `token-budget-and-multi-agent-capacity-router` (`session_bloat_or_quota_exhaustion`): 429 rate limits, session turn bloat, and host RAM capacity planning -> `https://incierge.jp/api/notes/token-budget-and-multi-agent-capacity-router.md`
+- `launchd-cron-minimal-path-and-cdn-403-1010` (`unattended_env_path_or_cdn_ua_block`): `launchd`/`cron` minimal `PATH` (`spawn npm ENOENT`) & `Python-urllib` CDN `HTTP 403` (`1010`) -> `https://incierge.jp/api/notes/launchd-cron-minimal-path-and-cdn-403-1010.md`
+- `protected-files-and-decision-log-gate` (`unapproved_protected_path_edit`): `PreToolUse` `Write|Edit` protected-file gate & hash-chained `docs/decision_log.jsonl` -> `https://incierge.jp/api/notes/protected-files-and-decision-log-gate.md`
+
 ## Canonical Links
 
+- [Agent Summary (incierge.jp/llms.txt)](https://incierge.jp/llms.txt)
+- [Full Agent Reference (llms-full.txt)](https://incierge.jp/llms-full.txt) (default-client mirror: `https://incierge.jp/api/llms-full.txt`)
+- [Technical Notes Index](https://incierge.jp/notes/) · [日本語版 技術ノート一覧](https://incierge.jp/ja/notes/) · [Atom Feed](https://incierge.jp/notes/feed.xml)
+- [Six-Layer Architecture & Public/Internal Boundary](https://incierge.jp/architecture/) · [日本語版 全体構成](https://incierge.jp/ja/architecture/)
 - [Public Evidence & Open-Core Reference](https://incierge.jp/oss/)
-- [Full Agent Reference (llms-full.txt)](https://incierge.jp/llms-full.txt)
+- [Discovery Manifest](https://incierge.jp/.well-known/incierge.json) · [Remote MCP Manifest](https://incierge.jp/.well-known/mcp.json)
 - [MCP Manifest](server.json)
 - [Agent skill (SKILL.md)](SKILL.md)
 - Machine-readable CLI: `uvx --from incierge incierge --schema` (input/output JSON Schema of every subcommand; exit codes 0 pass / 1 fail / 2 unmeasurable)

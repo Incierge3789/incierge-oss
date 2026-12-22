@@ -384,6 +384,32 @@ The repair went both ways: the paths and identifiers came **out** of everything,
 
 ---
 
+## Technical notes, stateless remote MCP, and agent discovery
+
+Reproducible failure diagnostics checked against the published `incierge` package — each with recorded outputs, exit-status contracts (`0` / `1` / `2`), stated limits, native English and Japanese editions, and raw Markdown/JSON projections — are published on [`incierge.jp/notes/`](https://incierge.jp/notes/) (Japanese: [`incierge.jp/ja/notes/`](https://incierge.jp/ja/notes/), Atom feed: [`incierge.jp/notes/feed.xml`](https://incierge.jp/notes/feed.xml)):
+
+| Failure symptom / error query | Subcommand / MCP tool | Reproducible note & machine Markdown |
+|---|---|---|
+| `CLAUDE.md` / `AGENTS.md` instructions skipped after context compaction | `incierge spec decompose\|coverage` (`incierge_spec_coverage`) | [EN](https://incierge.jp/notes/claude-md-agents-md-drift/) · [JA](https://incierge.jp/ja/notes/claude-md-agents-md-drift/) · [`.md`](https://incierge.jp/api/notes/claude-md-agents-md-drift.md) |
+| `pytest` `collected 0 items` (exit 5), vacuous tests, staged `git diff` omit | `incierge falsify static` + `quarantine check` | [EN](https://incierge.jp/notes/vacuous-pass-and-staged-diff-quarantine/) · [JA](https://incierge.jp/ja/notes/vacuous-pass-and-staged-diff-quarantine/) · [`.md`](https://incierge.jp/api/notes/vacuous-pass-and-staged-diff-quarantine.md) |
+| Unattended runs halting on `"Should I proceed?"` confirmation prompts | `incierge guard-mcp` (`incierge_evaluate_question`) | [EN](https://incierge.jp/notes/unattended-stop-hook-and-routine-question-gate/) · [JA](https://incierge.jp/ja/notes/unattended-stop-hook-and-routine-question-gate/) · [`.md`](https://incierge.jp/api/notes/unattended-stop-hook-and-routine-question-gate.md) |
+| `PreToolUse` command gate (exit 2) before destructive shell execution | `incierge sandbox run` + `install-hooks` | [EN](https://incierge.jp/notes/claude-code-hooks-and-destructive-command-gate/) · [JA](https://incierge.jp/ja/notes/claude-code-hooks-and-destructive-command-gate/) · [`.md`](https://incierge.jp/api/notes/claude-code-hooks-and-destructive-command-gate.md) |
+| `fatal: Unable to create '.git/index.lock': File exists.` & parallel worktrees | `incierge workspace-gc plan\|run` | [EN](https://incierge.jp/notes/parallel-agent-worktree-and-index-lock/) · [JA](https://incierge.jp/ja/notes/parallel-agent-worktree-and-index-lock/) · [`.md`](https://incierge.jp/api/notes/parallel-agent-worktree-and-index-lock.md) |
+| Cross-session context loss after `/compact` repeating rejected fixes | `incierge spine append\|project\|verify` | [EN](https://incierge.jp/notes/coding-agent-session-handoff/) · [JA](https://incierge.jp/ja/notes/coding-agent-session-handoff/) · [`.md`](https://incierge.jp/api/notes/coding-agent-session-handoff.md) |
+| High line coverage with surviving Python AST mutants | `incierge falsify mutate` | [EN](https://incierge.jp/notes/mutation-testing-and-deterministic-oracles/) · [JA](https://incierge.jp/ja/notes/mutation-testing-and-deterministic-oracles/) · [`.md`](https://incierge.jp/api/notes/mutation-testing-and-deterministic-oracles.md) |
+| Author-prose bias in same-model diff review | `incierge blind-check pack\|sign\|verify` | [EN](https://incierge.jp/notes/cross-model-blind-code-review/) · [JA](https://incierge.jp/ja/notes/cross-model-blind-code-review/) · [`.md`](https://incierge.jp/api/notes/cross-model-blind-code-review.md) |
+| Post-merge probe failure requiring model-free git recovery (exit 3) | `incierge rollback [--dry-run]` | [EN](https://incierge.jp/notes/model-free-auto-rollback-on-probe-failure/) · [JA](https://incierge.jp/ja/notes/model-free-auto-rollback-on-probe-failure/) · [`.md`](https://incierge.jp/api/notes/model-free-auto-rollback-on-probe-failure.md) |
+| `429 rate_limit_error`, 100+ turn context bloat, and host RAM saturation | `incierge router status\|plan` | [EN](https://incierge.jp/notes/token-budget-and-multi-agent-capacity-router/) · [JA](https://incierge.jp/ja/notes/token-budget-and-multi-agent-capacity-router/) · [`.md`](https://incierge.jp/api/notes/token-budget-and-multi-agent-capacity-router.md) |
+| `launchd` / `cron` minimal `PATH` (`spawn npm ENOENT`) & `Python-urllib` CDN `403` (`1010`) | `incierge doctor --repo .` | [EN](https://incierge.jp/notes/launchd-cron-minimal-path-and-cdn-403-1010/) · [JA](https://incierge.jp/ja/notes/launchd-cron-minimal-path-and-cdn-403-1010/) · [`.md`](https://incierge.jp/api/notes/launchd-cron-minimal-path-and-cdn-403-1010.md) |
+| Silent collateral edits to `LICENSE`, `policy/*`, or `adr/*` without logged rationale | `incierge guard-mcp` (`incierge_check_edit_safety`) | [EN](https://incierge.jp/notes/protected-files-and-decision-log-gate/) · [JA](https://incierge.jp/ja/notes/protected-files-and-decision-log-gate/) · [`.md`](https://incierge.jp/api/notes/protected-files-and-decision-log-gate.md) |
+
+Machine entry points and stateless remote MCP (zero install, zero API key, nothing stored):
+- **Streamable HTTP Remote MCP**: `https://incierge.jp/mcp` (`incierge_diagnose_symptom`, `incierge_sandbox_evaluate`, `incierge_quarantine_validate_receipt`, `incierge_verify_signature`, `incierge_query_capabilities`; manifest at [`incierge.jp/.well-known/mcp.json`](https://incierge.jp/.well-known/mcp.json))
+- **Agent indices**: [`incierge.jp/llms.txt`](https://incierge.jp/llms.txt) · [`incierge.jp/llms-full.txt`](https://incierge.jp/llms-full.txt) (default-client mirror: [`incierge.jp/api/llms-full.txt`](https://incierge.jp/api/llms-full.txt)) · [`incierge.jp/.well-known/incierge.json`](https://incierge.jp/.well-known/incierge.json)
+- **Six-layer architecture & public/internal boundary**: [`incierge.jp/architecture/`](https://incierge.jp/architecture/) (Japanese: [`incierge.jp/ja/architecture/`](https://incierge.jp/ja/architecture/)) · [`incierge.jp/start/`](https://incierge.jp/start/)
+
+---
+
 ## Contributing
 
 **Falsifications go to <https://incierge.jp/challenge/>** — that is the canonical intake, and what arrives there is projected into the system's event log. GitHub Issues are a secondary path that is read but whose projection is not yet built. Pull requests are closed for now, with the reason given each time. See `CONTRIBUTING.md`.

@@ -243,3 +243,15 @@ Guard MCP と Claude Code の hook は、リポジトリで `incierge install-ho
 - 字句マッチのみです。スクリプトファイル（`bash deploy.sh`）、インタプリタのワンライナー、実行時に組み立てるコマンドは見えず、`git checkout -- .` / `git restore .` は規則にありません。
 - 「許可」は「どの規則にも一致しなかった」という意味で、「安全」ではありません。
 - Guard MCP サーバーは、エージェント自身が承認を記録できます。
+
+---
+
+## 5. ステートレスなリモート HTTP MCP エンドポイント（インストール不要）
+
+インストール不要・認証不要の Streamable HTTP MCP エンドポイントが `https://incierge.jp/mcp`（マニフェスト: `https://incierge.jp/.well-known/mcp.json`、エージェント向け索引: `https://incierge.jp/llms.txt`）で公開されています。コマンド文字列の判定、検疫レシートの整合検査、Ed25519 署名検証、および 12 種類のエージェント失敗症状から再現コマンドとノート URL を引く `incierge_diagnose_symptom` を提供し、送信内容は一切保存・実行されません。
+
+```bash
+claude mcp add --transport http incierge-remote https://incierge.jp/mcp
+```
+
+各症状クラスの再現手順と限界をまとめた技術ノートは `https://incierge.jp/ja/notes/`（英語: `https://incierge.jp/notes/`、Markdown 直取得: `https://incierge.jp/api/notes/<slug>.ja.md`）で参照できます。

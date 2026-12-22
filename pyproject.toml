@@ -45,6 +45,10 @@ dependencies = []
 
 [project.urls]
 Homepage = "https://incierge.jp"
+"Technical Notes" = "https://incierge.jp/notes/"
+Architecture = "https://incierge.jp/architecture/"
+"Agent Reference (llms.txt)" = "https://incierge.jp/llms.txt"
+"Remote MCP" = "https://incierge.jp/mcp"
 Repository = "https://github.com/Incierge3789/incierge-oss"
 Documentation = "https://github.com/Incierge3789/incierge-oss/blob/main/README.md"
 Changelog = "https://github.com/Incierge3789/incierge-oss/blob/main/CHANGELOG.md"

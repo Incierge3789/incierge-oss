@@ -254,3 +254,15 @@ in the repository (it writes `.claude/settings.json`).
   assembled at run time are not seen, and `git checkout -- .` / `git restore .` are not in the rules.
 - An allowed result means "no rule matched", not "safe".
 - The Guard MCP server lets the agent record its own approval.
+
+---
+
+## 5. Stateless hosted HTTP MCP endpoint (no install)
+
+A stateless Streamable HTTP MCP endpoint is hosted at `https://incierge.jp/mcp` (authentication: `none`; manifest at `https://incierge.jp/.well-known/mcp.json`, summary at `https://incierge.jp/llms.txt`). It evaluates caller-supplied command strings, `incierge.quarantine.v1` receipts, detached Ed25519 signatures, and 12 coding-agent failure symptom classes (`incierge_diagnose_symptom` -> `/api/notes/<slug>.json` and `.md`), storing and executing nothing:
+
+```bash
+claude mcp add --transport http incierge-remote https://incierge.jp/mcp
+```
+
+Reproducible failure diagnostics for each symptom class are published at `https://incierge.jp/notes/` (Japanese: `https://incierge.jp/ja/notes/`).
